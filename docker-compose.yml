@@ -1,0 +1,15 @@
+﻿services:
+  maris:
+    build: .
+    container_name: maris-assistant
+    ports:
+      - "127.0.0.1:8090:8090"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+      - ./media/relax:/app/media/relax:ro
+      - ./media/work:/app/media/work:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

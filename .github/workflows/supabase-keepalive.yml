@@ -1,0 +1,38 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs once daily at 02:00 UTC (10:00 AM Asia/Manila)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API (read-only)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_KEY repository secret."
+            exit 1
+          fi
+          BASE_URL="${SUPABASE_URL%/}"
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            "${BASE_URL}/rest/v1/memories?select=id&limit=1")
+          if [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ]; then
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+              -H "apikey: $SUPABASE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_KEY" \
+              "${BASE_URL}/rest/v1/")
+          fi
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+            echo "Supabase keep-alive succeeded (HTTP $STATUS)."
+          else
+            echo "::error::Supabase keep-alive failed (HTTP $STATUS)."
+            exit 1
+          fi

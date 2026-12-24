@@ -1,0 +1,14 @@
+﻿fastapi
+uvicorn
+pydantic
+httpx
+edge-tts
+python-multipart
+beautifulsoup4
+python-docx
+openpyxl
+python-pptx
+fpdf2
+ddgs
+pypdf
+mcp

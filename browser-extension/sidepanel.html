@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MARIS Extension</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="head">
+    <div class="title-row">
+      <div class="brand">
+        <span class="dot" id="statusDot"></span>
+        <div>
+          <h1>MARIS Extension</h1>
+          <span class="subtitle">Side Panel Assistant · Safe Form Assist</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="icon-btn active" id="voiceToggleBtn" title="Toggle MARIS Voice Playback">🔊 ON</button>
+        <button type="button" class="icon-btn" id="settingsBtn" title="Endpoint &amp; Fallback Settings">⚙️</button>
+      </div>
+    </div>
+    <div class="status-bar">
+      <span class="status-badge" id="statusText">Ready</span>
+      <span class="mode-badge" id="modeBadge">MARIS Backend</span>
+    </div>
+  </header>
+
+  <section class="page-card" id="pageCard">
+    <div class="page-title" id="pageTitle">No page scanned yet. Click "Read Page &amp; Form".</div>
+    <div class="page-meta-row">
+      <div class="page-meta" id="pageMeta">Fields detected: 0</div>
+      <button type="button" class="type-pill" id="pageTypeBtn" title="Click to change detected page type">Type: Other ↻</button>
+    </div>
+  </section>
+
+  <section class="actions compact-row">
+    <button type="button" class="btn primary compact-btn" id="explainPageBtn" title="Explain this page (Taglish)">📘 Explain</button>
+    <button type="button" class="btn agent-on compact-btn" id="webSearchBtn" title="Web search via Gemini Grounding / Tavily">🌐 Web: Auto</button>
+    <button type="button" class="btn compact-btn" id="moreMenuBtn" aria-expanded="false">⚙️ More ▾</button>
+  </section>
+  <section class="more-menu hidden" id="moreMenu">
+    <button type="button" class="btn primary" id="readPageBtn">📄 Read Page &amp; Form</button>
+    <button type="button" class="btn" id="draftCoverBtn">✍️ Draft Cover Letter</button>
+    <button type="button" class="btn" id="fillFormBtn">🧩 Fill Form Fields</button>
+    <button type="button" class="btn warn" id="clearFilledBtn">🧹 Clear Filled Fields</button>
+    <button type="button" class="btn" id="autoBrowseBtn" title="Let MARIS click, search, and browse on the active tab">🤖 Auto-Browse: OFF</button>
+    <button type="button" class="btn" id="explainDepthBtn" title="Toggle short (Maikli) vs detailed (Detalyado) explanation">📏 Maikli</button>
+    <button type="button" class="btn stop hidden" id="stopAgentBtn">⏹ Stop Agent</button>
+  </section>
+
+  <section class="preview-panel hidden" id="previewPanel">
+    <div class="preview-head">
+      <span id="previewTitle">Form Fill Preview (No Auto-Submit)</span>
+      <button type="button" class="mini-btn" id="closePreviewBtn">✕</button>
+    </div>
+    <div class="preview-list" id="previewList"></div>
+    <div class="preview-foot">
+      <span class="safe-note">Review values before applying. Submit is never clicked.</span>
+      <button type="button" class="btn primary small" id="applyFillBtn">✅ Apply to Page</button>
+    </div>
+  </section>
+
+  <main class="chat-wrap">
+    <div class="chat-head">
+      <span>Chat with MARIS</span>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="mini-btn" id="newExtChatBtn">+ New chat</button>
+        <button type="button" class="mini-btn" id="clearChatBtn">Clear</button>
+      </div>
+    </div>
+    <div class="chat-thread" id="chatThread"></div>
+  </main>
+
+  <form class="chat-form" id="chatForm">
+    <textarea id="chatInput" rows="2" placeholder="Magtanong kay MARIS tungkol sa page, job fit, o form..."></textarea>
+    <button type="submit" class="btn primary send-btn" id="sendBtn">Send</button>
+  </form>
+
+  <div class="modal hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="settingsTitle">MARIS Extension Settings</h2>
+        <button type="button" class="mini-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-lbl" for="endpointModeSel">Connection Mode</label>
+        <select id="endpointModeSel">
+          <option value="maris">MARIS Backend (/api/chat)</option>
+          <option value="n8n">n8n Webhook URL</option>
+          <option value="mock">Local / Mock Mode (Offline Test)</option>
+        </select>
+
+        <label class="field-lbl" for="marisUrlInput">MARIS Backend URL</label>
+        <input type="text" id="marisUrlInput" placeholder="http://localhost:8090">
+
+        <label class="field-lbl" for="n8nUrlInput">n8n Webhook URL (optional)</label>
+        <input type="text" id="n8nUrlInput" placeholder="http://localhost:5678/webhook/maris-extension">
+
+        <label class="field-lbl" for="modelSel">Model</label>
+        <select id="modelSel">
+          <option value="auto|auto">Auto — Strongest Available (GPT-OSS 120B)</option>
+          <option value="groq|openai/gpt-oss-120b">Groq — openai/gpt-oss-120b (Strongest)</option>
+          <option value="groq|llama-3.3-70b-versatile">Groq — llama-3.3-70b-versatile (Strong)</option>
+          <option value="groq|llama-3.1-8b-instant">Groq — llama-3.1-8b-instant (Small / Fast)</option>
+          <option value="gemini|gemini-3.5-flash-lite">Gemini — gemini-3.5-flash-lite</option>
+        </select>
+        <div class="small-note hidden" id="modelNote">Note: Small or free-routed models may be less accurate on tables, Taglish nuances, or strict rules.</div>
+
+        <label class="field-lbl" for="tempRange">Temperature: <span id="tempVal">0.4</span></label>
+        <div class="temp-row">
+          <input type="range" id="tempRange" min="0" max="1" step="0.1" value="0.4">
+        </div>
+
+        <div class="prof-group">
+          <div class="prof-title">User Profile (sent to system prompt)</div>
+          <label class="field-lbl" for="profNameInput">Name</label>
+          <input type="text" id="profNameInput" placeholder="Sir Pyl (Chryspyl Nolledo)">
+          <label class="field-lbl" for="profBgInput">Background</label>
+          <textarea id="profBgInput" rows="2" placeholder="Former Chief Officer (13+ yrs), AMOS PMS, BFAR HACCP, n8n/Odoo/AWS"></textarea>
+          <label class="field-lbl" for="profLangInput">Preferred Language</label>
+          <input type="text" id="profLangInput" placeholder="Taglish">
+          <label class="field-lbl" for="profRulesInput">Honesty Rules</label>
+          <textarea id="profRulesInput" rows="2" placeholder="Be honest; never overstate; no raw contact info on Upwork; human approval before submit"></textarea>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="fallbackChk">
+          <span>Auto-fallback to Local/Mock mode if backend is unreachable</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelSettingsBtn">Cancel</button>
+        <button type="button" class="btn primary" id="saveSettingsBtn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

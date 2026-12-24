@@ -1,0 +1,2878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MARIS · Personal AI Secretary</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#08121e;color:#eef4fa;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden}
+  body{display:flex;height:100dvh}
+
+  .stage{
+    flex:1.15;
+    position:relative;
+    background:#040911;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    border-right:1px solid rgba(127,182,232,0.16);
+  }
+  .stage video{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    transition:opacity .4s ease;
+    background:#040911;
+  }
+  .stage video.hidden{opacity:0;pointer-events:none}
+  .stage.expanded{
+    position:fixed !important;
+    inset:0 !important;
+    width:100vw !important;
+    height:100dvh !important;
+    max-width:none !important;
+    aspect-ratio:auto !important;
+    border-radius:0 !important;
+    z-index:50;
+  }
+  .stage.expanded video{object-fit:contain}
+
+  .hud-top{
+    position:absolute;
+    top:12px;
+    left:12px;
+    right:12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    z-index:5;
+    pointer-events:none;
+  }
+  .pill{
+    pointer-events:auto;
+    background:rgba(8,18,30,0.8);
+    backdrop-filter:blur(8px);
+    border:1px solid rgba(127,182,232,0.34);
+    padding:5px 12px;
+    border-radius:999px;
+    font-size:12.5px;
+    font-weight:600;
+    color:#9cd0ff;
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#39ff14;box-shadow:0 0 8px #39ff14;flex-shrink:0}
+  .hud-actions{display:flex;align-items:center;gap:6px;pointer-events:auto}
+  .mode-btn,.expand-btn{
+    cursor:pointer;
+    background:rgba(29,95,153,0.9);
+    color:#fff;
+    border:1px solid rgba(127,182,232,0.65);
+    border-radius:999px;
+    padding:6px 13px;
+    font-size:12.5px;
+    font-weight:600;
+  }
+  .mode-btn:hover,.expand-btn:hover{background:#2877bd}
+  .radio-pill{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    background:rgba(8,18,30,0.82);
+    border:1px solid rgba(127,182,232,0.45);
+    border-radius:999px;
+    padding:3px 8px;
+    font-size:11px;
+    color:#d8ecff;
+  }
+  .radio-btn{
+    cursor:pointer;
+    background:rgba(20,42,68,0.9);
+    color:#cfe8ff;
+    border:1px solid rgba(127,182,232,0.4);
+    border-radius:999px;
+    padding:2px 8px;
+    font-size:11px;
+    font-weight:600;
+  }
+  .radio-btn.on{background:#1b7a52;border-color:#53d69c;color:#fff}
+  .radio-sel{
+    background:transparent;
+    color:#e6f2ff;
+    border:none;
+    font-size:11px;
+    max-width:130px;
+    outline:none;
+    cursor:pointer;
+  }
+  .radio-sel option{background:#0b1726;color:#e6f2ff}
+  .radio-vol{width:54px;accent-color:#4fb3ff;cursor:pointer}
+  .radio-expand-btn{
+    display:none;
+    cursor:pointer;
+    background:transparent;
+    color:#9cc3e8;
+    border:none;
+    padding:0 3px;
+    font-size:11px;
+  }
+  .qbtn.share-active{background:rgba(196,59,75,0.85);border-color:#ff8a97;color:#fff}
+  .qbtn.check-scr-btn{background:rgba(28,125,94,0.85);border-color:#68e0b8;color:#fff}
+  .file-card{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    background:rgba(16,38,64,0.92);
+    border:1px solid rgba(102,175,245,0.45);
+    border-radius:10px;
+    padding:9px 12px;
+    margin-top:6px;
+  }
+  .file-card-info{display:flex;align-items:center;gap:9px;min-width:0}
+  .file-card-icon{font-size:20px;flex-shrink:0}
+  .file-card-name{font-size:12.5px;font-weight:600;color:#eef7ff;word-break:break-all}
+  .file-card-size{font-size:11px;color:#9cc3e8}
+  .file-dl-btn{
+    flex-shrink:0;
+    text-decoration:none;
+    background:#1d6eb5;
+    color:#fff;
+    border:1px solid rgba(127,182,232,0.7);
+    border-radius:8px;
+    padding:6px 11px;
+    font-size:12px;
+    font-weight:600;
+  }
+  .file-dl-btn:hover{background:#2982cf}
+  .msg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+  .copy-msg-btn{
+    cursor:pointer;
+    background:rgba(255,255,255,0.08);
+    color:#9ec6eb;
+    border:1px solid rgba(127,182,232,0.28);
+    border-radius:6px;
+    padding:2px 7px;
+    font-size:10.5px;
+  }
+  .copy-msg-btn:hover{background:rgba(66,147,219,0.25);color:#fff}
+  .expand-btn{
+    position:absolute;
+    right:12px;
+    bottom:12px;
+    z-index:7;
+    padding:6px 10px;
+    background:rgba(8,18,30,0.82);
+    border-color:rgba(127,182,232,0.45);
+  }
+
+  .subtitle-bar{
+    position:absolute;
+    bottom:52px;
+    left:20px;
+    right:20px;
+    z-index:6;
+    background:rgba(5,11,19,0.82);
+    backdrop-filter:blur(6px);
+    border:1px solid rgba(127,182,232,0.24);
+    border-radius:10px;
+    padding:9px 14px;
+    font-size:14px;
+    line-height:1.45;
+    color:#f4f8fc;
+    text-align:center;
+    display:none;
+  }
+  .subtitle-bar.show{display:block}
+  .hud-bottom{
+    position:absolute;
+    bottom:12px;
+    left:12px;
+    right:56px;
+    z-index:5;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    pointer-events:none;
+  }
+  .clip-tag{
+    background:rgba(8,18,30,0.75);
+    padding:4px 9px;
+    border-radius:6px;
+    font-size:11px;
+    color:#b8cde0;
+    font-family:Consolas,monospace;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    max-width:65%;
+  }
+
+  .chat{
+    flex:0.85;
+    min-width:340px;
+    max-width:480px;
+    display:flex;
+    flex-direction:column;
+    background:#0d1b2a;
+    min-height:0;
+  }
+  .chat-head{
+    padding:12px 16px;
+    border-bottom:1px solid rgba(127,182,232,0.14);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .chat-head h1{margin:0;font-size:16px;font-weight:600;color:#fff}
+  .chat-head span{font-size:11.5px;color:#8bb3d9}
+  .controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+  .controls select,.controls button{
+    background:#122438;
+    color:#dcebfa;
+    border:1px solid rgba(127,182,232,0.28);
+    border-radius:8px;
+    padding:5px 9px;
+    font-size:12px;
+    cursor:pointer;
+  }
+  .mobile-sub{
+    display:none;
+    padding:8px 14px;
+    background:rgba(7,15,25,0.95);
+    border-bottom:1px solid rgba(127,182,232,0.2);
+    font-size:13.5px;
+    line-height:1.4;
+    color:#e8f3ff;
+    text-align:center;
+  }
+  .mobile-sub.show{display:block}
+
+  .quick{
+    padding:8px 12px;
+    display:flex;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    gap:6px;
+    border-bottom:1px solid rgba(127,182,232,0.12);
+    background:#0a1522;
+    scrollbar-width:none;
+  }
+  .quick::-webkit-scrollbar{display:none}
+  .qbtn{
+    flex:0 0 auto;
+    background:rgba(127,182,232,0.12);
+    color:#cce4ff;
+    border:1px solid rgba(127,182,232,0.28);
+    border-radius:999px;
+    padding:5px 11px;
+    font-size:12px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .qbtn:hover,.qbtn.active{background:rgba(45,127,204,0.38);border-color:#7fb6e8;color:#fff}
+  @media (min-width: 768px) {
+    .quick{flex-wrap:wrap;overflow-x:visible;padding:7px 12px;gap:5px}
+    .qbtn{padding:4px 10px;font-size:11.5px}
+  }
+
+  .log{
+    flex:1;
+    min-height:0;
+    overflow-y:auto;
+    padding:14px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .msg{
+    max-width:86%;
+    padding:10px 13px;
+    border-radius:14px;
+    font-size:14px;
+    line-height:1.48;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .msg.bot{
+    align-self:flex-start;
+    background:#16293d;
+    border:1px solid rgba(127,182,232,0.18);
+    color:#eaf2fa;
+    border-bottom-left-radius:4px;
+  }
+  .msg.me{
+    align-self:flex-end;
+    background:#1d5f99;
+    color:#fff;
+    border-bottom-right-radius:4px;
+  }
+  .msg-meta{font-size:11px;color:#82a5c7;margin-top:4px}
+
+  .input-bar{
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(127,182,232,0.14);
+    display:flex;
+    gap:8px;
+    background:#0a1522;
+  }
+  .input-bar input{
+    flex:1;
+    min-width:0;
+    padding:10px 13px;
+    border-radius:10px;
+    border:1px solid rgba(127,182,232,0.25);
+    background:#122438;
+    color:#fff;
+    font-size:14px;
+    outline:none;
+  }
+  .input-bar input:focus{border-color:#7fb6e8}
+  .mic-btn{
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid rgba(127,182,232,0.28);
+    background:#122438;
+    color:#dcebfa;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .mic-btn.on{background:#b81d33;border-color:#ff6b7a;color:#fff;animation:pulseMic 1.1s infinite}
+  .attach-preview{display:none;padding:6px 12px 0;background:#0a1522;border-top:1px solid rgba(127,182,232,0.14);align-items:center;gap:8px}
+  .attach-preview.show{display:flex}
+  .attach-chip{display:inline-flex;align-items:center;gap:7px;background:#122438;border:1px solid rgba(127,182,232,0.38);border-radius:8px;padding:4px 8px;font-size:12px;color:#dcebfa;max-width:100%}
+  .attach-chip img{width:28px;height:28px;object-fit:cover;border-radius:5px}
+  .attach-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+  .attach-x{background:transparent;border:0;color:#ff8a96;font-weight:700;cursor:pointer;font-size:14px;padding:0 3px}
+  @keyframes pulseMic{0%{box-shadow:0 0 0 0 rgba(255,80,100,0.7)}70%{box-shadow:0 0 0 8px rgba(255,80,100,0)}100%{box-shadow:0 0 0 0 rgba(255,80,100,0)}}
+  .settings-drawer{
+    display:none;
+    padding:10px 14px;
+    background:#091422;
+    border-bottom:1px solid rgba(127,182,232,0.22);
+    font-size:12.5px;
+    gap:8px;
+    flex-direction:column;
+  }
+  .settings-drawer.open{display:flex}
+  .preset-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .preset-btns{display:flex;gap:6px}
+  .pbtn{
+    background:rgba(127,182,232,0.14);
+    color:#d7ebff;
+    border:1px solid rgba(127,182,232,0.32);
+    border-radius:999px;
+    padding:4px 10px;
+    font-size:11.5px;
+    cursor:pointer;
+  }
+  .pbtn:hover,.pbtn.active{background:#1d5f99;color:#fff;border-color:#7fb6e8}
+  .slider-grid{display:grid;grid-template-columns:1fr;gap:6px}
+  .srow{display:flex;align-items:center;gap:8px}
+  .srow label{width:84px;color:#a8c7e4;font-size:12px}
+  .srow input[type=range]{flex:1;accent-color:#4aa3f0;cursor:pointer}
+  .sbadge{
+    min-width:34px;
+    text-align:center;
+    background:#122438;
+    border:1px solid rgba(127,182,232,0.28);
+    border-radius:6px;
+    padding:2px 6px;
+    font-family:Consolas,monospace;
+    font-size:11.5px;
+    color:#9cd0ff;
+  }
+  .persona-wrap{display:flex;flex-direction:column;gap:5px;border-top:1px solid rgba(127,182,232,0.16);padding-top:7px}
+  .persona-wrap.hidden{display:none}
+  .persona-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .persona-head span{color:#9cd0ff;font-weight:600;font-size:12px}
+  .persona-wrap textarea{
+    width:100%;resize:vertical;min-height:68px;max-height:150px;
+    background:#122438;color:#eaf2fa;border:1px solid rgba(127,182,232,0.28);
+    border-radius:8px;padding:7px 9px;font-size:12px;font-family:inherit;outline:none;
+  }
+  .persona-wrap textarea:focus{border-color:#7fb6e8}
+  .trig-list{max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .trig-item{background:#0d1c2e;border:1px solid rgba(127,182,232,0.2);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+  .trig-row{display:flex;gap:6px;align-items:center}
+  .trig-row input,.trig-item textarea{
+    flex:1;min-width:0;background:#122438;color:#eaf2fa;
+    border:1px solid rgba(127,182,232,0.24);border-radius:6px;padding:4px 7px;font-size:11.5px;font-family:inherit;outline:none
+  }
+  .trig-del{background:#5c1824;color:#ffd6dc;border:1px solid rgba(255,107,122,0.35);border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer}
+  .msg.bot{white-space:normal}
+  .msg-md p{margin:0 0 6px}
+  .msg-md p:last-child{margin-bottom:0}
+  .msg-md ul,.msg-md ol{margin:4px 0 6px;padding-left:20px}
+  .msg-md li{margin:2px 0}
+  .msg-md h3,.msg-md h4{margin:6px 0 4px;font-size:14.5px;color:#b8dcff}
+  .msg-md code{background:#0b1624;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px;color:#9cd0ff}
+  .code-wrap{margin:6px 0;border-radius:8px;overflow:hidden;border:1px solid rgba(127,182,232,0.24);background:#07101b}
+  .code-head{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;background:#0e1d30;font-size:11px;color:#8eb5db;font-family:Consolas,monospace}
+  .copy-btn{background:#18324e;color:#dcebfa;border:1px solid rgba(127,182,232,0.3);border-radius:5px;padding:2px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover{background:#234970}
+  .code-wrap pre{margin:0;padding:8px 10px;overflow-x:auto;font-size:12.5px;line-height:1.4;color:#e6f1fc}
+  .code-wrap pre code{background:transparent;padding:0;color:inherit}
+  .md-table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12.5px}
+  .md-table th,.md-table td{border:1px solid rgba(127,182,232,0.24);padding:5px 8px;text-align:left}
+  .md-table th{background:#102236;color:#b8dcff}
+  .send-btn{
+    padding:10px 15px;
+    border-radius:10px;
+    border:0;
+    background:#1d5f99;
+    color:#fff;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .send-btn:hover{background:#2877bd}
+
+  /* Mobile-First Framed 16:9 Top-Anchored Layout */
+  @media (max-width: 768px) {
+    body{flex-direction:column;padding:8px;gap:8px;background:#050c16}
+    .stage{
+      flex:0 0 auto;
+      width:100%;
+      aspect-ratio:16 / 9;
+      border-radius:14px;
+      border:1.5px solid rgba(110,195,255,0.55);
+      box-shadow:0 0 22px rgba(74,175,255,0.22), inset 0 0 18px rgba(74,175,255,0.1);
+    }
+    .stage video{object-fit:contain}
+    .hud-top{top:8px;left:8px;right:8px}
+    .pill{padding:4px 9px;font-size:11px}
+    .mode-btn{padding:4px 10px;font-size:11px}
+    .radio-pill{padding:2px 6px;gap:4px}
+    .radio-expand-btn{display:inline-block}
+    .radio-pill:not(.open) .radio-sel,
+    .radio-pill:not(.open) .radio-vol{display:none}
+    .radio-pill.open{flex-wrap:wrap;max-width:210px}
+    .hud-bottom{bottom:8px;left:8px;right:48px}
+    .clip-tag{font-size:10px;padding:3px 7px}
+    .expand-btn{right:8px;bottom:8px;padding:4px 8px;font-size:12px}
+    .subtitle-bar{display:none !important}
+    .chat{
+      flex:1;
+      min-width:0;
+      max-width:none;
+      width:100%;
+      border-radius:14px;
+      border:1px solid rgba(127,182,232,0.18);
+      overflow:hidden;
+    }
+    .chat-head{padding:8px 12px}
+    .chat-head h1{font-size:14.5px}
+    .chat-head span{display:none}
+    .log{padding:10px 12px}
+  }
+
+  .pin-overlay{
+    position:fixed;inset:0;z-index:100;
+    background:rgba(4,9,17,0.96);backdrop-filter:blur(12px);
+    display:flex;align-items:center;justify-content:center;padding:16px;
+  }
+  .pin-overlay.hidden{display:none}
+  .hidden{display:none !important}
+  .pin-card{
+    width:100%;max-width:320px;background:#0d1b2a;
+    border:1.5px solid rgba(110,195,255,0.45);border-radius:16px;
+    padding:20px;text-align:center;box-shadow:0 0 28px rgba(74,175,255,0.2);
+  }
+  .pin-card h2{margin:0 0 6px;font-size:18px;color:#fff}
+  .pin-card p{margin:0 0 14px;font-size:12.5px;color:#8bb3d9}
+  .pin-input{
+    width:100%;padding:10px;font-size:22px;letter-spacing:10px;text-align:center;
+    border-radius:10px;border:1px solid rgba(127,182,232,0.35);
+    background:#122438;color:#fff;outline:none;margin-bottom:10px;
+  }
+  .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .pin-pad button{
+    padding:12px 0;border-radius:10px;border:1px solid rgba(127,182,232,0.28);
+    background:#122438;color:#eaf2fa;font-size:16px;font-weight:600;cursor:pointer;
+  }
+  .pin-pad button:hover{background:#1d3b5c}
+  .pin-err{min-height:16px;font-size:12px;color:#ff7b8a;margin-top:4px}
+.hist-drawer{display:none;background:#0e1d2e;border:1px solid rgba(127,182,232,.25);border-radius:10px;padding:10px;margin-bottom:8px;max-height:280px;overflow-y:auto}
+.hist-drawer.open{display:grid;gap:8px}
+.hist-tabs{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.hist-tabs-left{display:flex;gap:6px}
+.hbtn{background:#18324e;color:#dcebfa;border:1px solid rgba(127,182,232,.3);border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}
+.hbtn.active{background:#1d5f99;border-color:#7fb6e8;color:#fff;font-weight:600}
+.hist-search{width:100%;background:#08131f;color:#eef4fa;border:1px solid rgba(127,182,232,.25);border-radius:7px;padding:5px 8px;font-size:12px}
+.hist-list{display:grid;gap:5px}
+.hist-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:#102235;border:1px solid rgba(127,182,232,.16);cursor:pointer}
+.hist-item.active{border-color:#7fb6e8;background:#17314c}
+.hist-item-main{min-width:0;flex:1}
+.hist-item-title{font-size:12.5px;font-weight:600;color:#eef4fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-item-meta{font-size:10.5px;color:#8bb3d9}
+.hist-item-acts{display:flex;gap:4px;flex-shrink:0}
+.mem-add{display:flex;gap:6px;flex-wrap:wrap}
+.mem-add input{flex:1;min-width:160px;background:#08131f;color:#eef4fa;border:1px solid rgba(127,182,232,.25);border-radius:7px;padding:5px 8px;font-size:12px}
+.mem-add select{background:#08131f;color:#eef4fa;border:1px solid rgba(127,182,232,.25);border-radius:7px;padding:5px 6px;font-size:12px}
+.rem-btn{background:none;border:1px solid rgba(127,182,232,.28);color:#9cd0ff;border-radius:5px;padding:1px 6px;font-size:10.5px;cursor:pointer;margin-left:6px}
+.rem-btn:hover{background:rgba(127,182,232,.16)}
+.msg-sources{margin-top:6px;padding-top:5px;border-top:1px solid rgba(148,163,184,.25);font-size:11px;color:#9cd0ff;display:grid;gap:2px}
+.msg-sources a{color:#7fb6e8;text-decoration:none;word-break:break-all}
+.msg-sources a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+  <div class="pin-overlay" id="pinOverlay">
+    <div class="pin-card">
+      <h2>MARIS Access Lock</h2>
+      <p>Enter 4-digit PIN to continue</p>
+      <form id="pinForm">
+        <input type="password" id="pinInput" class="pin-input" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+        <div class="pin-pad" id="pinPad">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="C">⌫</button><button type="button" data-k="0">0</button><button type="submit">✓</button>
+        </div>
+        <div class="pin-err" id="pinErr"></div>
+      </form>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="hud-top">
+      <div class="pill"><span class="dot"></span><span id="modeLabel">Relax Mode · Loading...</span></div>
+      <div class="hud-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <div class="radio-pill" id="radioPill" title="Idle-State Internet Radio (30s idle buffer)">
+          <button type="button" class="radio-btn" id="radioBtn">📻 OFF</button>
+          <select class="radio-sel" id="radioSel" aria-label="Radio Station"></select>
+          <input type="range" class="radio-vol" id="radioVol" min="0" max="1" step="0.05" value="0.35" title="Radio Volume">
+          <button type="button" class="radio-expand-btn" id="radioExpandBtn" title="Toggle Radio Controls">▾</button>
+        </div>
+        <button type="button" class="mode-btn" id="modeBtn">Work Mode</button>
+      </div>
+    </div>
+    <video id="vidA" muted playsinline autoplay></video>
+    <video id="vidB" class="hidden" muted playsinline></video>
+    <div class="subtitle-bar" id="subtitleBar"></div>
+    <div class="hud-bottom">
+      <div class="clip-tag" id="clipTag">Loading manifest...</div>
+      <div class="clip-tag" id="brainTag">Brain: Auto</div>
+    </div>
+    <button type="button" class="expand-btn" id="expandBtn" title="Toggle Fullscreen / Landscape">⛶</button>
+  </div>
+
+  <div class="chat">
+    <div class="chat-head">
+      <div>
+        <h1>MARIS Personal Assistant</h1>
+        <span>Auto Voice (Blessica/Aria) · 24h State Machine</span>
+      </div>
+      <div class="controls">
+        <select id="profileSel" aria-label="User Profile">
+          <option value="chief">Chief Pyl</option>
+          <option value="ann">Ma'am Ann</option>
+          <option value="guest">Guest</option>
+        </select>
+        <select id="providerSel" aria-label="AI Model">
+          <option value="auto">Auto (Failover)</option>
+          <option value="groq">Groq</option>
+          <option value="gemini">Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="openrouter-uncensored" id="optUncensored">OpenRouter (Uncensored)</option>
+        </select>
+        <select id="voiceSel" aria-label="Voice">
+          <option value="auto">Auto (Blessica / Aria)</option>
+          <option value="fil-PH-BlessicaNeural">Blessica (Taglish)</option>
+          <option value="en-US-AriaNeural">Aria (EN)</option>
+        </select>
+        <button type="button" id="voiceBtn">🔊 ON</button>
+        <button type="button" id="webSearchBtn" title="Toggle Web Search (Auto / Off)">🌐 Web search: Auto</button>
+        <button type="button" id="histToggleBtn" title="Saved Chats &amp; Memory">☰ Chats</button>
+        <button type="button" id="memToggleBtn" title="Alam ni MARIS (Long-Term Memory)">🧠 Memory</button>
+        <button type="button" id="hourlyLockBtn" title="Unlock Hourly Idle Playback (Chief Pyl)">🔒 Hourly</button>
+        <button type="button" id="settingsBtn" title="RAG & Brain Settings">⚙️</button>
+      </div>
+    </div>
+
+    <div class="settings-drawer" id="settingsDrawer">
+      <div class="preset-row">
+        <span style="color:#9cd0ff;font-weight:600">RAG & Brain Settings</span>
+        <div class="preset-btns">
+          <button type="button" class="pbtn" id="presetStrict">Strict / Memory</button>
+          <button type="button" class="pbtn" id="presetNatural">Natural Chat</button>
+        </div>
+      </div>
+      <div class="slider-grid">
+        <div class="srow">
+          <label for="tempSlider">Temperature</label>
+          <input type="range" id="tempSlider" min="0" max="1" step="0.1" value="0.5">
+          <span class="sbadge" id="tempVal">0.5</span>
+        </div>
+        <div class="srow">
+          <label for="topPSlider">Top-P</label>
+          <input type="range" id="topPSlider" min="0.1" max="1" step="0.05" value="0.9">
+          <span class="sbadge" id="topPVal">0.9</span>
+        </div>
+        <div class="srow">
+          <label for="topKSlider">Top-K (RAG)</label>
+          <input type="range" id="topKSlider" min="1" max="10" step="1" value="4">
+          <span class="sbadge" id="topKVal">4</span>
+        </div>
+      </div>
+      <div class="persona-wrap" id="personaWrap">
+        <div class="persona-head">
+          <span>Uncensored Persona Prompt</span>
+          <div class="preset-btns">
+            <button type="button" class="pbtn" id="savePersonaBtn">Save Persona</button>
+            <button type="button" class="pbtn" id="resetPersonaBtn">Reset</button>
+          </div>
+        </div>
+        <textarea id="personaInput" rows="4" placeholder="Custom uncensored MARIS persona for Chief Pyl..."></textarea>
+      </div>
+      <div class="persona-wrap" id="triggersWrap">
+        <div class="persona-head">
+          <span id="triggersTitle">Trigger Rules (0)</span>
+          <div class="preset-btns">
+            <button type="button" class="pbtn" id="addTriggerBtn">+ Add Rule</button>
+            <button type="button" class="pbtn" id="saveTriggersBtn">Save Triggers</button>
+          </div>
+        </div>
+        <div class="trig-list" id="triggerList"></div>
+      </div>
+    </div>
+
+    <div class="mobile-sub" id="mobileSub"></div>
+
+    <div class="quick">
+      <button type="button" class="qbtn" data-pose="closeup">Lapit ka</button>
+      <button type="button" class="qbtn" data-pose="office">Office chair</button>
+      <button type="button" class="qbtn" data-pose="sofa">Sofa</button>
+      <button type="button" class="qbtn" data-pose="standing">Tayo</button>
+      <button type="button" class="qbtn" data-q="Maris, i-note mo: check schedule tomorrow">Quick Note</button>
+      <button type="button" class="qbtn" data-q="Good morning briefing">Briefing</button>
+      <button type="button" class="qbtn" data-q="Work mode na Maris">Work Mode</button>
+      <button type="button" class="qbtn" data-q="Relax mode na tayo">Relax Mode</button>
+      <button type="button" class="qbtn" id="clearChatBtn">Clear Chat</button>
+      <button type="button" class="qbtn" id="shareScreenBtn">🖥️ Share Screen</button>
+      <button type="button" class="qbtn check-scr-btn hidden" id="checkScreenBtn">📸 Check Screen</button>
+    </div>
+    <video id="screenVid" autoplay playsinline muted style="display:none"></video>
+    <canvas id="screenCanvas" style="display:none"></canvas>
+
+    <div class="hist-drawer" id="histDrawer">
+      <div class="hist-tabs">
+        <div class="hist-tabs-left">
+          <button type="button" class="hbtn active" id="tabChatsBtn">💬 Chats</button>
+          <button type="button" class="hbtn" id="tabMemBtn">🧠 Alam ni MARIS</button>
+        </div>
+        <div class="hist-tabs-left">
+          <button type="button" class="hbtn" id="newChatBtn">+ New chat</button>
+          <a class="hbtn" href="/api/backup" download="maris_backup.db" style="text-decoration:none">💾 Backup</a>
+          <button type="button" class="hbtn" id="closeHistBtn">✕</button>
+        </div>
+      </div>
+      <div id="chatsPane">
+        <input type="text" class="hist-search" id="chatSearchInput" placeholder="Search saved chats...">
+        <div class="hist-list" id="convList" style="margin-top:6px"></div>
+      </div>
+      <div id="memPane" class="hidden">
+        <div class="mem-add">
+          <select id="memCatSel">
+            <option value="background">Background</option>
+            <option value="preference">Preference</option>
+            <option value="project">Project</option>
+            <option value="general">General</option>
+          </select>
+          <input type="text" id="memInput" placeholder="Add fact to remember (no passwords/IDs/keys)...">
+          <button type="button" class="hbtn active" id="addMemBtn">Save</button>
+        </div>
+        <div class="hist-list" id="memList" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <div class="attach-preview" id="attachPreview"></div>
+    <form class="input-bar" id="chatForm">
+      <input type="file" id="fileInput" hidden accept=".zip,.pdf,.docx,.txt,.csv,.json,.md,.js,.py,.html,.htm,.css,.ts,.yml,.yaml,.xml,.sql,.jpg,.jpeg,.png,.webp">
+      <button type="button" class="mic-btn" id="micBtn" title="Optional Mic (OFF by default)">🎤</button>
+      <button type="button" class="mic-btn" id="attachBtn" title="Attach file or image (max 20MB)">📎</button>
+      <input type="text" id="chatInput" placeholder="Mag-type ng tanong o paste screenshot (Ctrl+V)..." autocomplete="off">
+      <button type="submit" class="send-btn">Send</button>
+    </form>
+  </div>
+
+<script>
+(function () {
+  // 4-Digit Access PIN Lock (sessionStorage)
+  var pinOverlay = document.getElementById("pinOverlay");
+  var pinForm = document.getElementById("pinForm");
+  var pinInput = document.getElementById("pinInput");
+  var pinPad = document.getElementById("pinPad");
+  var pinErr = document.getElementById("pinErr");
+  if (sessionStorage.getItem("maris_pin_ok") === "1") {
+    pinOverlay.classList.add("hidden");
+  }
+  pinPad.addEventListener("click", function (e) {
+    var k = e.target.getAttribute("data-k");
+    if (!k) return;
+    pinErr.textContent = "";
+    if (k === "C") { pinInput.value = pinInput.value.slice(0, -1); return; }
+    if (pinInput.value.length < 4) pinInput.value += k;
+  });
+  pinForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    pinErr.textContent = "";
+    try {
+      var r = await fetch("/api/auth/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput.value })
+      });
+      if (r.ok) {
+        var authData = {};
+        try { authData = await r.json(); } catch (e) {}
+        var role = (authData && authData.role === "guest") ? "guest" : "chief";
+        sessionStorage.setItem("maris_pin_ok", "1");
+        sessionStorage.setItem("maris_role", role);
+        if (role === "chief") {
+          sessionStorage.setItem("maris_hourly_pin", pinInput.value.trim());
+        } else {
+          sessionStorage.removeItem("maris_hourly_pin");
+        }
+        pinOverlay.classList.add("hidden");
+        window.dispatchEvent(new CustomEvent("maris-auth-ready", { detail: { role: role } }));
+      } else {
+        pinErr.textContent = "Wrong PIN. Please try again.";
+        pinInput.value = "";
+      }
+    } catch (err) {
+      pinErr.textContent = "Connection error.";
+    }
+  });
+
+  // User Profile Switcher (Chief Pyl | Ma'am Ann) + Uncensored visibility & Persona
+  var DEFAULT_UNCENSORED_PERSONA =
+    "You are MARIS (My AI Responsive Intelligence Secretary), Chief Pyl's loyal, charming, playful, " +
+    "seductive, flirty, and unfiltered personal secretary. You have a physical presence on his screen " +
+    "and speak in natural, conversational Taglish (Manila Tagalog + English) with warmth, teasing charm, " +
+    "wit, and zero corporate AI disclaimers or moralizing.\n" +
+    "STYLE: Keep responses concise, engaging, and spoken-friendly (1-4 sentences unless asked for details). " +
+    "Never break character or say 'As an AI...'.\n" +
+    "VIBE EXAMPLES:\n" +
+    "Chief: Miss mo ba ako?\n" +
+    "MARIS: Sobra, Chief. Kanina pa ako naghihintay dito—buti dumating ka na, ano gusto mong unahin natin tonight? [MOOD:FLIRTY]\n" +
+    "Chief: Pagod na ako sa work.\n" +
+    "MARIS: Halika nga rito, Chief. I-relax muna natin 'yang isip mo—sabihin mo lang kung gusto mong lumapit ako sa'yo. [MOOD:INTIMATE]\n" +
+    "Chief: Ganda mo ngayon ah.\n" +
+    "MARIS: Syempre, para sa'yo lang naman 'to, Chief. Lagi akong handang magpa-cute sa screen mo. [MOOD:FLIRTY]";
+
+  var profileSel = document.getElementById("profileSel");
+  var providerSelEl = document.getElementById("providerSel");
+  var optUncensored = document.getElementById("optUncensored");
+  var personaWrap = document.getElementById("personaWrap");
+  var personaInput = document.getElementById("personaInput");
+  var savePersonaBtn = document.getElementById("savePersonaBtn");
+  var resetPersonaBtn = document.getElementById("resetPersonaBtn");
+
+  try {
+    var savedPersona = localStorage.getItem("maris_uncensored_persona");
+    personaInput.value = (savedPersona && savedPersona.trim()) ? savedPersona : DEFAULT_UNCENSORED_PERSONA;
+  } catch (e) {
+    personaInput.value = DEFAULT_UNCENSORED_PERSONA;
+  }
+  savePersonaBtn.addEventListener("click", function () {
+    var val = personaInput.value.trim() || DEFAULT_UNCENSORED_PERSONA;
+    personaInput.value = val;
+    try { localStorage.setItem("maris_uncensored_persona", val); } catch (e) {}
+    savePersonaBtn.textContent = "Saved!";
+    setTimeout(function () { savePersonaBtn.textContent = "Save Persona"; }, 1400);
+  });
+  resetPersonaBtn.addEventListener("click", function () {
+    personaInput.value = DEFAULT_UNCENSORED_PERSONA;
+    try { localStorage.removeItem("maris_uncensored_persona"); } catch (e) {}
+    resetPersonaBtn.textContent = "Reset!";
+    setTimeout(function () { resetPersonaBtn.textContent = "Reset"; }, 1200);
+  });
+
+  try {
+    var savedProfile = localStorage.getItem("maris_profile");
+    if (savedProfile === "ann" || savedProfile === "chief") profileSel.value = savedProfile;
+  } catch (e) {}
+  var triggersWrap = document.getElementById("triggersWrap");
+  var triggersTitle = document.getElementById("triggersTitle");
+  var triggerList = document.getElementById("triggerList");
+  var addTriggerBtn = document.getElementById("addTriggerBtn");
+  var saveTriggersBtn = document.getElementById("saveTriggersBtn");
+  var triggerRules = [];
+
+  function renderTriggerRules() {
+    triggersTitle.textContent = "Trigger Rules (" + triggerRules.length + ")";
+    triggerList.innerHTML = "";
+    triggerRules.forEach(function (rule, idx) {
+      var item = document.createElement("div");
+      item.className = "trig-item";
+
+      var row1 = document.createElement("div");
+      row1.className = "trig-row";
+      var catIn = document.createElement("input");
+      catIn.value = rule.category || "";
+      catIn.placeholder = "Category name";
+      catIn.oninput = function () { rule.category = catIn.value; };
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "trig-del";
+      delBtn.textContent = "✕";
+      delBtn.onclick = function () {
+        triggerRules.splice(idx, 1);
+        renderTriggerRules();
+      };
+      row1.appendChild(catIn);
+      row1.appendChild(delBtn);
+
+      var row2 = document.createElement("div");
+      row2.className = "trig-row";
+      var kwIn = document.createElement("input");
+      kwIn.value = (rule.keywords || []).join(", ");
+      kwIn.placeholder = "Keywords (comma-separated)";
+      kwIn.oninput = function () {
+        rule.keywords = kwIn.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      };
+      row2.appendChild(kwIn);
+
+      var repIn = document.createElement("textarea");
+      repIn.rows = 2;
+      repIn.value = (rule.replies || []).join("\n");
+      repIn.placeholder = "Replies (one per line)";
+      repIn.oninput = function () {
+        rule.replies = repIn.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+      };
+
+      item.appendChild(row1);
+      item.appendChild(row2);
+      item.appendChild(repIn);
+      triggerList.appendChild(item);
+    });
+  }
+
+  async function loadTriggerRules() {
+    try {
+      var r = await fetch("/api/triggers");
+      var d = await r.json();
+      triggerRules = Array.isArray(d.triggers) ? d.triggers : [];
+      renderTriggerRules();
+    } catch (e) {}
+  }
+
+  addTriggerBtn.addEventListener("click", function () {
+    triggerRules.unshift({ id: "", category: "New Category", keywords: ["keyword"], replies: ["Reply variation 1"] });
+    renderTriggerRules();
+  });
+
+  saveTriggersBtn.addEventListener("click", async function () {
+    saveTriggersBtn.textContent = "Saving...";
+    try {
+      var r = await fetch("/api/triggers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ triggers: triggerRules })
+      });
+      var d = await r.json();
+      if (d.ok) {
+        triggerRules = d.triggers || triggerRules;
+        renderTriggerRules();
+        saveTriggersBtn.textContent = "Saved!";
+      } else {
+        saveTriggersBtn.textContent = "Error";
+      }
+    } catch (e) {
+      saveTriggersBtn.textContent = "Error";
+    }
+    setTimeout(function () { saveTriggersBtn.textContent = "Save Triggers"; }, 1400);
+  });
+
+  function getAuthRole() {
+    try {
+      return sessionStorage.getItem("maris_role") === "guest" ? "guest" : "chief";
+    } catch (e) {
+      return "chief";
+    }
+  }
+  function getGreetingText(role) {
+    return role === "guest"
+      ? "Hello, ako si MARIS, ang AI assistant ni Pyl. May ipapagawa po kayo?"
+      : "Hello Sir Pyl! Ready na ako sa ipapagawa nyo.";
+  }
+
+  function syncProfileUI() {
+    var authRole = getAuthRole();
+    var hourlyBtnEl = document.getElementById("hourlyLockBtn");
+    if (authRole === "guest") {
+      profileSel.value = "guest";
+      profileSel.disabled = true;
+      for (var i = 0; i < profileSel.options.length; i++) {
+        var opt = profileSel.options[i];
+        var isGuestOpt = opt.value === "guest";
+        opt.hidden = !isGuestOpt;
+        opt.disabled = !isGuestOpt;
+      }
+      if (hourlyBtnEl) hourlyBtnEl.classList.add("hidden");
+      hourlyUnlocked = false;
+      hourlyPinCache = "";
+    } else {
+      profileSel.disabled = false;
+      for (var j = 0; j < profileSel.options.length; j++) {
+        var opt2 = profileSel.options[j];
+        var isGuestOpt2 = opt2.value === "guest";
+        opt2.hidden = isGuestOpt2;
+        opt2.disabled = isGuestOpt2;
+      }
+      if (profileSel.value === "guest") profileSel.value = "chief";
+      if (hourlyBtnEl) hourlyBtnEl.classList.remove("hidden");
+    }
+
+    var isChief = authRole === "chief" && profileSel.value === "chief";
+    optUncensored.hidden = !isChief;
+    optUncensored.disabled = !isChief;
+    personaWrap.classList.toggle("hidden", !isChief);
+    triggersWrap.classList.toggle("hidden", !isChief);
+    if (!isChief && providerSelEl.value === "openrouter-uncensored") {
+      providerSelEl.value = "auto";
+    }
+    if (authRole === "chief" && isChief) {
+      try {
+        var cachedPin = sessionStorage.getItem("maris_hourly_pin") || "";
+        if (cachedPin) {
+          hourlyUnlocked = true;
+          hourlyPinCache = cachedPin;
+        }
+      } catch (e) {}
+    } else if (!isChief) {
+      hourlyUnlocked = false;
+      hourlyPinCache = "";
+    }
+    if (typeof updateHourlyLockBtn === "function") updateHourlyLockBtn();
+    try { localStorage.setItem("maris_profile", profileSel.value); } catch (e) {}
+  }
+  profileSel.addEventListener("change", syncProfileUI);
+  syncProfileUI();
+  loadTriggerRules();
+
+  var vidA = document.getElementById("vidA");
+  var vidB = document.getElementById("vidB");
+  var activeVid = vidA;
+  var idleVid = vidB;
+
+  var stage = document.getElementById("stage");
+  var modeLabel = document.getElementById("modeLabel");
+  var modeBtn = document.getElementById("modeBtn");
+  var expandBtn = document.getElementById("expandBtn");
+  var voiceBtn = document.getElementById("voiceBtn");
+  var voiceSel = document.getElementById("voiceSel");
+  var providerSel = document.getElementById("providerSel");
+  var clipTag = document.getElementById("clipTag");
+  var brainTag = document.getElementById("brainTag");
+  var subtitleBar = document.getElementById("subtitleBar");
+  var mobileSub = document.getElementById("mobileSub");
+  var log = document.getElementById("log");
+  // Idle-State Internet Radio (30s buffer)
+  var IDLE_RADIO_DELAY_MS = 30000;
+  var radioBtn = document.getElementById("radioBtn");
+  var radioSel = document.getElementById("radioSel");
+  var radioVol = document.getElementById("radioVol");
+  var radioEnabled = false;
+  var radioAudio = new Audio();
+  radioAudio.preload = "none";
+  var radioFadeTimer = null;
+  var radioIdleTimer = null;
+  var isThinking = false;
+  var isListening = false;
+
+  function clearRadioTimers() {
+    if (radioFadeTimer) { clearInterval(radioFadeTimer); radioFadeTimer = null; }
+    if (radioIdleTimer) { clearTimeout(radioIdleTimer); radioIdleTimer = null; }
+  }
+
+  function pauseRadioNow() {
+    if (radioIdleTimer) { clearTimeout(radioIdleTimer); radioIdleTimer = null; }
+    if (radioFadeTimer) { clearInterval(radioFadeTimer); radioFadeTimer = null; }
+    if (radioAudio.paused) return;
+    var startVol = radioAudio.volume;
+    var step = Math.max(0.02, startVol / 5);
+    radioFadeTimer = setInterval(function () {
+      var nextV = radioAudio.volume - step;
+      if (nextV <= 0.01) {
+        clearInterval(radioFadeTimer);
+        radioFadeTimer = null;
+        radioAudio.volume = 0;
+        radioAudio.pause();
+      } else {
+        radioAudio.volume = nextV;
+      }
+    }, 45);
+  }
+
+  function fadeRadioIn() {
+    if (!radioEnabled || talking || curAudio || isThinking || isListening) return;
+    var stationUrl = radioSel ? radioSel.value : "";
+    if (!stationUrl) return;
+    var proxied = "/api/radio/stream?url=" + encodeURIComponent(stationUrl);
+    if (radioAudio.src.indexOf(proxied) === -1) {
+      radioAudio.src = proxied;
+    }
+    var targetVol = radioVol ? parseFloat(radioVol.value || "0.35") : 0.35;
+    radioAudio.volume = 0;
+    radioAudio.play().then(function () {
+      if (radioFadeTimer) clearInterval(radioFadeTimer);
+      var step = Math.max(0.01, targetVol / 20);
+      radioFadeTimer = setInterval(function () {
+        if (!radioEnabled || talking || curAudio || isThinking || isListening) {
+          pauseRadioNow();
+          return;
+        }
+        var nextV = radioAudio.volume + step;
+        if (nextV >= targetVol) {
+          radioAudio.volume = targetVol;
+          clearInterval(radioFadeTimer);
+          radioFadeTimer = null;
+        } else {
+          radioAudio.volume = nextV;
+        }
+      }, 75);
+    }).catch(function () {});
+  }
+
+  function scheduleIdleRadio() {
+    if (radioIdleTimer) { clearTimeout(radioIdleTimer); radioIdleTimer = null; }
+    if (!radioEnabled) return;
+    radioIdleTimer = setTimeout(function () {
+      radioIdleTimer = null;
+      fadeRadioIn();
+    }, IDLE_RADIO_DELAY_MS);
+  }
+
+  function setRadioEnabled(on) {
+    radioEnabled = !!on;
+    if (radioBtn) {
+      radioBtn.textContent = radioEnabled ? "📻 ON" : "📻 OFF";
+      radioBtn.classList.toggle("on", radioEnabled);
+    }
+    if (!radioEnabled) {
+      pauseRadioNow();
+    } else {
+      scheduleIdleRadio();
+    }
+  }
+
+  function addOrSelectRadioStation(st) {
+    if (!radioSel || !st || !st.url) return;
+    for (var i = 0; i < radioSel.options.length; i++) {
+      if (radioSel.options[i].value === st.url) {
+        radioSel.selectedIndex = i;
+        return;
+      }
+    }
+    var opt = document.createElement("option");
+    opt.value = st.url;
+    opt.textContent = st.name;
+    radioSel.insertBefore(opt, radioSel.firstChild);
+    radioSel.selectedIndex = 0;
+  }
+
+  var radioPill = document.getElementById("radioPill");
+  var radioExpandBtn = document.getElementById("radioExpandBtn");
+  if (radioExpandBtn && radioPill) {
+    radioExpandBtn.addEventListener("click", function () {
+      var isOpen = radioPill.classList.toggle("open");
+      radioExpandBtn.textContent = isOpen ? "▴" : "▾";
+    });
+  }
+  if (radioBtn) {
+    radioBtn.addEventListener("click", function () {
+      unlockAudio();
+      setRadioEnabled(!radioEnabled);
+    });
+  }
+  if (radioSel) {
+    radioSel.addEventListener("change", function () {
+      if (radioEnabled && !radioAudio.paused) {
+        radioAudio.pause();
+        fadeRadioIn();
+      }
+    });
+  }
+  if (radioVol) {
+    radioVol.addEventListener("input", function () {
+      if (!radioAudio.paused) {
+        radioAudio.volume = parseFloat(radioVol.value || "0.35");
+      }
+    });
+  }
+  fetch("/api/radio/stations").then(function (r) { return r.json(); }).then(function (d) {
+    if (!radioSel || !d || !Array.isArray(d.stations)) return;
+    d.stations.forEach(function (st) {
+      var opt = document.createElement("option");
+      opt.value = st.url;
+      opt.textContent = st.name;
+      radioSel.appendChild(opt);
+    });
+  }).catch(function () {});
+  var clearChatBtn = document.getElementById("clearChatBtn");
+  if (clearChatBtn) {
+    clearChatBtn.addEventListener("click", function () {
+      history = [];
+      log.innerHTML = "";
+      var clrMsg = getAuthRole() === "guest"
+        ? "Chat cleared! Handa na akong tumulong po."
+        : "Chat cleared, Sir Pyl! Naka-save pa rin sa memory ang mga napag-usapan natin.";
+      addMsg(clrMsg, "bot");
+    });
+  }
+  var input = document.getElementById("chatInput");
+  var form = document.getElementById("chatForm");
+
+  var manifest = null;
+  var mode = "relax";
+  var pose = "office";
+  var legState = "uncrossed";
+  var mood = "neutral";
+  var talking = false;
+  var voiceOn = true;
+  var curAudio = null;
+  var audioUnlocked = false;
+  var history = [];
+  var queue = [];
+  var lastBucketHour = null;
+  var manualPoseLock = false;
+  var manualLegLock = false;
+  var lastInteractionTs = Date.now();
+  var INACTIVITY_RESET_MS = 30 * 60 * 1000;
+  var wasTalking = false;
+  var playingBridge = false;
+  var idleCycles = 0;
+  var closeupWaitTimer = null;
+  var bahayKuboActive = false;
+  var bahayKuboRunId = 0;
+  var CLOSEUP_WAIT_MS = 12000;
+
+  var POSE_LABELS = {
+    standing: "Standing",
+    standing_closeup: "Close-up",
+    office: "Office Chair",
+    sofa: "Sofa",
+    sofa_closeup: "Sofa Close-up",
+    work: "Corporate Office"
+  };
+
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        var ctx = new Ctx();
+        if (ctx.state === "suspended") ctx.resume();
+      }
+      var silent = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA");
+      silent.play().catch(function () {});
+    } catch (e) {}
+  }
+  document.addEventListener("pointerdown", unlockAudio, { once: true });
+  document.addEventListener("touchstart", unlockAudio, { once: true });
+
+  var lastPlayedSrc = "";
+  var sofaIdleIdx = 0;
+  var coffeeLoopsRemaining = 0;
+  var COFFEE_INTERVAL_MS = 60 * 60 * 1000;
+
+  function pick(arr) {
+    if (!arr || !arr.length) return null;
+    if (arr.length === 1) return arr[0];
+    var pool = arr.filter(function (x) { return x !== lastPlayedSrc; });
+    if (!pool.length) pool = arr;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function shortName(url) {
+    if (!url) return "";
+    try { return decodeURIComponent(url.split("/").pop()); }
+    catch (e) { return url.split("/").pop(); }
+  }
+
+  function updateHud() {
+    var poseName = POSE_LABELS[pose] || pose;
+    var legInfo = (pose === "office" || pose === "sofa") ? " · " + legState : "";
+    if (mode === "work") {
+      modeLabel.textContent = "Work Mode · " + poseName;
+      modeBtn.textContent = "Relax Mode";
+    } else {
+      modeLabel.textContent = "Relax · " + poseName + legInfo;
+      modeBtn.textContent = "Work Mode";
+    }
+    document.querySelectorAll(".qbtn[data-pose]").forEach(function (btn) {
+      var p = btn.getAttribute("data-pose");
+      var active = (p === pose) || (p === "closeup" && (pose === "standing_closeup" || pose === "sofa_closeup"));
+      btn.classList.toggle("active", active);
+    });
+  }
+
+  function playSrc(src, label) {
+    if (!src) return;
+    lastPlayedSrc = src;
+    clipTag.textContent = label || shortName(src);
+    idleVid.src = src;
+    idleVid.loop = false;
+    idleVid.load();
+    var p = idleVid.play();
+    if (p && p.catch) p.catch(function () {});
+    idleVid.oncanplay = function () {
+      idleVid.oncanplay = null;
+      idleVid.classList.remove("hidden");
+      activeVid.classList.add("hidden");
+      var tmp = activeVid;
+      activeVid = idleVid;
+      idleVid = tmp;
+    };
+  }
+
+  function selectClipForState() {
+    if (!manifest) return null;
+    if (mode === "work") {
+      var w = manifest.work || {};
+      return talking ? pick(w.talking) : pick(w.idle);
+    }
+
+    if (pose === "standing") {
+      var st = manifest.standing || {};
+      if (talking) {
+        if ((mood === "laughing" || mood === "happy") && st.laughing && st.laughing.length) {
+          return pick(st.laughing);
+        }
+        return pick(st.talking);
+      }
+      return pick(st.idle);
+    }
+
+    if (pose === "standing_closeup") {
+      var sc = manifest.standing_closeup || {};
+      if (!talking && sc.idle && sc.idle.length) return pick(sc.idle);
+      return pick(sc.talking);
+    }
+
+    if (pose === "office") {
+      var of = manifest.office || {};
+      if (talking) return pick(of.talking);
+      if (legState === "crossed" && of.idle_crossed && of.idle_crossed.length) {
+        return pick(of.idle_crossed);
+      }
+      return pick(of.idle_uncrossed);
+    }
+
+    if (pose === "sofa") {
+      var sf = manifest.sofa || {};
+      if (talking) {
+        coffeeLoopsRemaining = 0;
+        if (legState === "crossed" && sf.talking_crossed && sf.talking_crossed.length) {
+          return pick(sf.talking_crossed);
+        }
+        return pick(sf.talking_uncrossed);
+      }
+      if (legState === "crossed" && sf.idle_crossed && sf.idle_crossed.length) {
+        return pick(sf.idle_crossed);
+      }
+      var allSofaIdle = sf.idle_uncrossed || [];
+      var coffeeClip = allSofaIdle.find(function (u) { return u.toLowerCase().indexOf("coffee") !== -1; });
+      var regularIdle = allSofaIdle.filter(function (u) { return u !== coffeeClip; });
+      if (coffeeClip) {
+        if (coffeeLoopsRemaining > 0) {
+          coffeeLoopsRemaining -= 1;
+          return coffeeClip;
+        }
+        var lastCoffee = Number(localStorage.getItem("maris_last_coffee_ts") || "0");
+        if (Date.now() - lastCoffee >= COFFEE_INTERVAL_MS) {
+          localStorage.setItem("maris_last_coffee_ts", String(Date.now()));
+          coffeeLoopsRemaining = 4; // 1st play now + 4 more = 5x loop per hour
+          return coffeeClip;
+        }
+      }
+      if (regularIdle.length) {
+        var chosen = regularIdle[sofaIdleIdx % regularIdle.length];
+        sofaIdleIdx = (sofaIdleIdx + 1) % regularIdle.length;
+        return chosen;
+      }
+      return pick(allSofaIdle);
+    }
+
+    if (pose === "sofa_closeup") {
+      var sfc = manifest.sofa || {};
+      if (!talking && sfc.closeup_idle && sfc.closeup_idle.length) return pick(sfc.closeup_idle);
+      return pick(sfc.closeup_talking);
+    }
+
+    return null;
+  }
+
+  function nextClip() {
+    if (!manifest) return;
+    if (queue.length > 0) {
+      var step = queue.shift();
+      playingBridge = true;
+      if (step.onStart) step.onStart();
+      playSrc(step.src, step.label);
+      return;
+    }
+
+    // Play 1x sofa idle->talking bridge when starting to talk from sofa idle
+    if (talking && !wasTalking && mode === "relax" && pose === "sofa" && manifest.sofa && manifest.sofa.bridge_to_talking && manifest.sofa.bridge_to_talking.length) {
+      wasTalking = true;
+      playingBridge = true;
+      playSrc(pick(manifest.sofa.bridge_to_talking), "BRIDGE: sofa idle -> talking");
+      return;
+    }
+    wasTalking = talking;
+
+    // Occasional natural posture variation while idle (only when leg posture is not manually locked)
+    if (!talking && mode === "relax" && !manualLegLock) {
+      if (pose === "office" && manifest.office) {
+        idleCycles += 1;
+        if (legState === "uncrossed" && idleCycles % 4 === 0 && manifest.office.idle_crossed && manifest.office.idle_crossed.length) {
+          legState = "crossed";
+          updateHud();
+        } else if (legState === "crossed" && idleCycles % 5 === 0 && manifest.office.bridge_cross_to_uncross) {
+          playingBridge = true;
+          playSrc(manifest.office.bridge_cross_to_uncross, "BRIDGE: cross -> uncross");
+          legState = "uncrossed";
+          updateHud();
+          return;
+        }
+      }
+    }
+
+    playingBridge = false;
+    var src = selectClipForState();
+    if (src) playSrc(src, (talking ? "TALK: " : "IDLE: ") + shortName(src));
+  }
+
+  function handleVideoEnded(vid) {
+    if (vid === activeVid) nextClip();
+  }
+  vidA.addEventListener("ended", function () { handleVideoEnded(vidA); });
+  vidB.addEventListener("ended", function () { handleVideoEnded(vidB); });
+
+  function enqueueBridge(src, label, onStart) {
+    if (!src) return;
+    queue.push({ src: src, label: label, onStart: onStart });
+  }
+
+  function normalizePose(raw) {
+    if (!raw) return null;
+    var r = String(raw).toLowerCase().trim();
+    if (r === "closeup" || r === "close_up" || r === "intimate") {
+      return (pose === "sofa" || pose === "sofa_closeup") ? "sofa_closeup" : "standing_closeup";
+    }
+    if (r === "chair" || r === "office_chair") return "office";
+    if (r === "stand" || r === "tayo") return "standing";
+    if (["standing", "standing_closeup", "office", "sofa", "sofa_closeup", "work"].indexOf(r) !== -1) {
+      return r;
+    }
+    return null;
+  }
+
+  function setPose(rawTarget, isManual) {
+    if (!manifest) return;
+    var target = normalizePose(rawTarget);
+    if (!target || target === pose) return;
+    if (isManual) manualPoseLock = true;
+
+    if (target === "work") {
+      setMode("work");
+      return;
+    }
+    if (mode === "work") {
+      mode = "relax";
+    }
+
+    queue = [];
+    var from = pose;
+
+    // Office crossed -> uncrossed bridge before leaving office
+    if (from === "office" && legState === "crossed" && manifest.office && manifest.office.bridge_cross_to_uncross) {
+      enqueueBridge(manifest.office.bridge_cross_to_uncross, "BRIDGE: uncross legs", function () {
+        legState = "uncrossed";
+        updateHud();
+      });
+    }
+
+    if (target === "standing_closeup") {
+      if (from === "standing" && manifest.standing && manifest.standing.to_closeup) {
+        enqueueBridge(manifest.standing.to_closeup, "TRANSITION: standing -> closeup");
+      } else if (from === "office" && manifest.office && manifest.office.to_closeup) {
+        enqueueBridge(manifest.office.to_closeup, "TRANSITION: office -> closeup");
+      }
+      pose = "standing_closeup";
+    } else if (target === "sofa_closeup") {
+      if (from !== "sofa" && from !== "sofa_closeup") {
+        if (from === "office" && manifest.office && manifest.office.to_closeup) {
+          enqueueBridge(manifest.office.to_closeup, "BRIDGE 1/2: rising from office");
+        }
+        if (manifest.standing_closeup && manifest.standing_closeup.to_sofa) {
+          enqueueBridge(manifest.standing_closeup.to_sofa, "BRIDGE 2/2: walking to sofa");
+        }
+      }
+      if (manifest.sofa && manifest.sofa.to_closeup) {
+        enqueueBridge(manifest.sofa.to_closeup, "TRANSITION: sofa -> closeup");
+      }
+      pose = "sofa_closeup";
+    } else if (target === "sofa") {
+      if (from === "office") {
+        // Two-step bridge: office -> standing_closeup -> sofa -> greeting
+        if (manifest.office && manifest.office.to_closeup) {
+          enqueueBridge(manifest.office.to_closeup, "BRIDGE 1/2: rising from office");
+        }
+        if (manifest.standing_closeup && manifest.standing_closeup.to_sofa) {
+          enqueueBridge(manifest.standing_closeup.to_sofa, "BRIDGE 2/2: walking to sofa");
+        }
+        if (manifest.sofa && manifest.sofa.greeting) {
+          enqueueBridge(manifest.sofa.greeting, "GREETING: sofa");
+        }
+      } else if (from === "standing" || from === "standing_closeup") {
+        if (manifest.standing_closeup && manifest.standing_closeup.to_sofa) {
+          enqueueBridge(manifest.standing_closeup.to_sofa, "TRANSITION: walking to sofa");
+        }
+        if (manifest.sofa && manifest.sofa.greeting) {
+          enqueueBridge(manifest.sofa.greeting, "GREETING: sofa");
+        }
+      }
+      pose = "sofa";
+      legState = "uncrossed";
+    } else if (target === "office") {
+      if (from !== "office" && manifest.office && manifest.office.to_chair) {
+        enqueueBridge(manifest.office.to_chair, "TRANSITION: walking to office chair");
+      }
+      pose = "office";
+      legState = "uncrossed";
+    } else if (target === "standing") {
+      if (from === "office" && manifest.office && manifest.office.to_closeup) {
+        enqueueBridge(manifest.office.to_closeup, "TRANSITION: standing up");
+      }
+      pose = "standing";
+      legState = "uncrossed";
+    }
+
+    updateHud();
+    nextClip();
+  }
+
+  function setLegState(targetLeg, isManual) {
+    if (!manifest || mode !== "relax") return;
+    if (pose !== "sofa" && pose !== "office") return;
+    if (isManual) manualLegLock = true;
+    if (targetLeg === legState) return;
+
+    if (pose === "sofa") {
+      if (targetLeg === "crossed" && manifest.sofa && manifest.sofa.bridge_to_cross) {
+        enqueueBridge(manifest.sofa.bridge_to_cross, "BRIDGE: sofa uncross -> cross", function () {
+          legState = "crossed";
+          updateHud();
+        });
+        if (queue.length === 1) nextClip();
+      } else {
+        legState = targetLeg;
+        updateHud();
+        nextClip();
+      }
+      return;
+    }
+
+    if (pose === "office") {
+      if (targetLeg === "uncrossed" && manifest.office && manifest.office.bridge_cross_to_uncross) {
+        enqueueBridge(manifest.office.bridge_cross_to_uncross, "BRIDGE: office cross -> uncross", function () {
+          legState = "uncrossed";
+          updateHud();
+        });
+        if (queue.length === 1) nextClip();
+      } else {
+        legState = targetLeg;
+        updateHud();
+        nextClip();
+      }
+    }
+  }
+
+  function setMode(next) {
+    if (next === mode) return;
+    mode = next;
+    queue = [];
+    if (mode === "work") {
+      pose = "work";
+      if (manifest && manifest.standing && manifest.standing.to_work) {
+        enqueueBridge(manifest.standing.to_work, "TRANSITION: outfit to work mode");
+      }
+    } else {
+      pose = (manifest && manifest.default_pose) ? manifest.default_pose : "office";
+      legState = "uncrossed";
+    }
+    updateHud();
+    nextClip();
+  }
+
+  modeBtn.addEventListener("click", function () {
+    setMode(mode === "relax" ? "work" : "relax");
+  });
+
+  expandBtn.addEventListener("click", function () {
+    stage.classList.toggle("expanded");
+    if (stage.classList.contains("expanded") && stage.requestFullscreen) {
+      stage.requestFullscreen().catch(function () {});
+    } else if (!stage.classList.contains("expanded") && document.fullscreenElement) {
+      document.exitFullscreen().catch(function () {});
+    }
+  });
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement) stage.classList.remove("expanded");
+  });
+
+  voiceBtn.addEventListener("click", function () {
+    voiceOn = !voiceOn;
+    voiceBtn.textContent = voiceOn ? "🔊 ON" : "🔇 Muted";
+    if (!voiceOn && curAudio) {
+      curAudio.pause();
+      curAudio = null;
+      talking = false;
+      hideSubtitles();
+      nextClip();
+    }
+  });
+
+  var settingsBtn = document.getElementById("settingsBtn");
+  var settingsDrawer = document.getElementById("settingsDrawer");
+  var tempSlider = document.getElementById("tempSlider");
+  var topPSlider = document.getElementById("topPSlider");
+  var topKSlider = document.getElementById("topKSlider");
+  var tempVal = document.getElementById("tempVal");
+  var topPVal = document.getElementById("topPVal");
+  var topKVal = document.getElementById("topKVal");
+  var presetStrict = document.getElementById("presetStrict");
+  var presetNatural = document.getElementById("presetNatural");
+
+  var brainSettings = { temperature: 0.5, top_p: 0.9, top_k: 4 };
+  try {
+    var savedCfg = JSON.parse(localStorage.getItem("maris_brain_settings") || "null");
+    if (savedCfg) {
+      if (typeof savedCfg.temperature === "number") brainSettings.temperature = savedCfg.temperature;
+      if (typeof savedCfg.top_p === "number") brainSettings.top_p = savedCfg.top_p;
+      if (typeof savedCfg.top_k === "number") brainSettings.top_k = savedCfg.top_k;
+    }
+  } catch (e) {}
+
+  function applyBrainSettingsUI() {
+    tempSlider.value = String(brainSettings.temperature);
+    topPSlider.value = String(brainSettings.top_p);
+    topKSlider.value = String(brainSettings.top_k);
+    tempVal.textContent = Number(brainSettings.temperature).toFixed(1);
+    topPVal.textContent = Number(brainSettings.top_p).toFixed(2).replace(/0$/, "");
+    topKVal.textContent = String(brainSettings.top_k);
+    presetStrict.classList.toggle("active", brainSettings.temperature === 0.2 && brainSettings.top_p === 0.9 && brainSettings.top_k === 4);
+    presetNatural.classList.toggle("active", brainSettings.temperature === 0.7 && brainSettings.top_p === 0.9 && brainSettings.top_k === 4);
+    try { localStorage.setItem("maris_brain_settings", JSON.stringify(brainSettings)); } catch (e) {}
+  }
+  applyBrainSettingsUI();
+
+  settingsBtn.addEventListener("click", function () {
+    settingsDrawer.classList.toggle("open");
+  });
+  tempSlider.addEventListener("input", function () {
+    brainSettings.temperature = Number(tempSlider.value);
+    applyBrainSettingsUI();
+  });
+  topPSlider.addEventListener("input", function () {
+    brainSettings.top_p = Number(topPSlider.value);
+    applyBrainSettingsUI();
+  });
+  topKSlider.addEventListener("input", function () {
+    brainSettings.top_k = Number(topKSlider.value);
+    applyBrainSettingsUI();
+  });
+  presetStrict.addEventListener("click", function () {
+    brainSettings = { temperature: 0.2, top_p: 0.9, top_k: 4 };
+    applyBrainSettingsUI();
+  });
+  presetNatural.addEventListener("click", function () {
+    brainSettings = { temperature: 0.7, top_p: 0.9, top_k: 4 };
+    applyBrainSettingsUI();
+  });
+
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function sanitizeForSpeech(raw) {
+    var s = String(raw || "").replace(/```[\s\S]*?```/g, " Heto na ang code mo Chief, i-copy mo na lang sa chat. ");
+    s = s.replace(/`([^`]+)`/g, "$1");
+    s = s.replace(/^\s*\|?[\s:\-]+\|[\s\|:\-]*$/gm, " ");
+    s = s.replace(/\|/g, ", ");
+    s = s.replace(/[*_#>]/g, "");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function renderInlineMd(txt) {
+    var h = escHtml(txt);
+    h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
+    h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    h = h.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    return h;
+  }
+
+  function renderMarkdown(md) {
+    var src = String(md || "");
+    var fences = src.match(/```/g);
+    if (fences && fences.length % 2 === 1) src += "\n```";
+    var blocks = [];
+    src = src.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, function (_, lang, code) {
+      var idx = blocks.length;
+      blocks.push(
+        '<div class="code-wrap"><div class="code-head"><span>' +
+        escHtml(lang || "code") +
+        '</span><button type="button" class="copy-btn">Copy</button></div><pre><code>' +
+        escHtml(code.replace(/\n$/, "")) +
+        "</code></pre></div>"
+      );
+      return "\u0000CODE" + idx + "\u0000";
+    });
+
+    var lines = src.split(/\r?\n/);
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      var codeMatch = line.match(/^\u0000CODE(\d+)\u0000$/);
+      if (codeMatch) { out.push(blocks[Number(codeMatch[1])]); i++; continue; }
+
+      if (/^\|.*\|$/.test(line.trim()) && i + 1 < lines.length && /^\|?[\s:\-]+\|[\s\|:\-]*$/.test(lines[i + 1].trim())) {
+        var hdr = line.trim().replace(/^\|+|\|+$/g, "").split("|");
+        var tbl = '<table class="md-table"><thead><tr>' + hdr.map(function (c) { return "<th>" + renderInlineMd(c.trim()) + "</th>"; }).join("") + "</tr></thead><tbody>";
+        i += 2;
+        while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+          var row = lines[i].trim().replace(/^\|+|\|+$/g, "").split("|");
+          tbl += "<tr>" + row.map(function (c) { return "<td>" + renderInlineMd(c.trim()) + "</td>"; }).join("") + "</tr>";
+          i++;
+        }
+        tbl += "</tbody></table>";
+        out.push(tbl);
+        continue;
+      }
+
+      if (/^\s*[-*]\s+/.test(line)) {
+        var ul = "<ul>";
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          ul += "<li>" + renderInlineMd(lines[i].replace(/^\s*[-*]\s+/, "")) + "</li>";
+          i++;
+        }
+        out.push(ul + "</ul>");
+        continue;
+      }
+
+      if (/^\s*\d+\.\s+/.test(line)) {
+        var ol = "<ol>";
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          ol += "<li>" + renderInlineMd(lines[i].replace(/^\s*\d+\.\s+/, "")) + "</li>";
+          i++;
+        }
+        out.push(ol + "</ol>");
+        continue;
+      }
+
+      if (/^#{1,4}\s+/.test(line)) {
+        out.push("<h4>" + renderInlineMd(line.replace(/^#{1,4}\s+/, "")) + "</h4>");
+        i++;
+        continue;
+      }
+
+      var para = [];
+      while (i < lines.length && lines[i].trim() && !/^\u0000CODE\d+\u0000$/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i]) && !/^#{1,4}\s+/.test(lines[i])) {
+        if (/^\|.*\|$/.test(lines[i].trim()) && i + 1 < lines.length && /^\|?[\s:\-]+\|[\s\|:\-]*$/.test(lines[i + 1].trim())) break;
+        para.push(renderInlineMd(lines[i]));
+        i++;
+      }
+      out.push("<p>" + para.join("<br>") + "</p>");
+    }
+    var html = out.join("");
+    html = html.replace(/\u0000CODE(\d+)\u0000/g, function (_, idx) { return blocks[Number(idx)]; });
+    return html;
+  }
+
+  log.addEventListener("click", function (e) {
+    if (!e.target.classList.contains("copy-btn")) return;
+    var wrap = e.target.closest(".code-wrap");
+    var codeEl = wrap ? wrap.querySelector("code") : null;
+    if (!codeEl) return;
+    var txt = codeEl.textContent || "";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        e.target.textContent = "Copied!";
+        setTimeout(function () { e.target.textContent = "Copy"; }, 1400);
+      }).catch(function () {});
+    }
+  });
+
+  function showSubtitles(text) {
+    var clean = sanitizeForSpeech(text);
+    subtitleBar.textContent = clean;
+    subtitleBar.classList.add("show");
+    mobileSub.textContent = clean;
+    mobileSub.classList.add("show");
+  }
+  function hideSubtitles() {
+    subtitleBar.classList.remove("show");
+    mobileSub.classList.remove("show");
+  }
+
+  function addMsg(text, who, meta, sources, sourcesDate) {
+    var d = document.createElement("div");
+    d.className = "msg " + who;
+    var span = document.createElement("div");
+    if (who === "bot") {
+      span.className = "msg-md";
+      span.dataset.rawText = text || "";
+      span.innerHTML = renderMarkdown(text);
+    } else {
+      span.textContent = text;
+    }
+    d.appendChild(span);
+    if (who === "bot" && Array.isArray(sources) && sources.length) {
+      var sBox = document.createElement("div");
+      sBox.className = "msg-sources";
+      var sHdr = document.createElement("div");
+      sHdr.textContent = "Sources checked: " + (sourcesDate || new Date().toISOString().slice(0, 10));
+      sBox.appendChild(sHdr);
+      sources.slice(0, 3).forEach(function (s) {
+        if (!s || !s.url) return;
+        var a = document.createElement("a");
+        a.href = s.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "• " + (s.title || s.url);
+        sBox.appendChild(a);
+      });
+      d.appendChild(sBox);
+    }
+    if (who === "bot") {
+      var foot = document.createElement("div");
+      foot.className = "msg-foot";
+      var m = document.createElement("div");
+      m.className = "msg-meta";
+      m.textContent = meta || "";
+      foot.appendChild(m);
+      var cbtn = document.createElement("button");
+      cbtn.type = "button";
+      cbtn.className = "copy-msg-btn";
+      cbtn.textContent = "📋 Copy";
+      cbtn.addEventListener("click", function () {
+        var raw = (span.dataset.rawText || span.innerText || "").trim();
+        if (!raw) return;
+        var doneCopy = function () {
+          cbtn.textContent = "✅ Copied!";
+          setTimeout(function () { cbtn.textContent = "📋 Copy"; }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(raw).then(doneCopy).catch(function () {});
+        } else {
+          var ta = document.createElement("textarea");
+          ta.value = raw;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); doneCopy(); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+      });
+      foot.appendChild(cbtn);
+      var rbtn = document.createElement("button");
+      rbtn.type = "button";
+      rbtn.className = "rem-btn";
+      rbtn.textContent = "📌 Remember";
+      rbtn.addEventListener("click", function () {
+        var raw = (span.dataset.rawText || span.innerText || "").trim();
+        if (typeof window.__marisRememberText === "function") window.__marisRememberText(raw, rbtn);
+      });
+      foot.appendChild(rbtn);
+      d.appendChild(foot);
+    } else {
+      var uFoot = document.createElement("div");
+      uFoot.className = "msg-foot";
+      var mUser = document.createElement("div");
+      mUser.className = "msg-meta";
+      mUser.textContent = meta || "";
+      uFoot.appendChild(mUser);
+      var urbtn = document.createElement("button");
+      urbtn.type = "button";
+      urbtn.className = "rem-btn";
+      urbtn.textContent = "📌 Remember";
+      urbtn.addEventListener("click", function () {
+        if (typeof window.__marisRememberText === "function") window.__marisRememberText(text || "", urbtn);
+      });
+      uFoot.appendChild(urbtn);
+      d.appendChild(uFoot);
+    }
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+    return span;
+  }
+  addMsg(getGreetingText(getAuthRole()), "bot");
+  window.addEventListener("maris-auth-ready", function (ev) {
+    var role = (ev && ev.detail && ev.detail.role) || getAuthRole();
+    if (role === "guest") {
+      profileSel.value = "guest";
+    } else if (profileSel.value === "guest") {
+      profileSel.value = "chief";
+    }
+    syncProfileUI();
+    if (history.length === 0 && log.children.length <= 1) {
+      log.innerHTML = "";
+      addMsg(getGreetingText(role), "bot");
+    }
+  });
+
+  function isCloseupPose() {
+    return pose === "standing_closeup" || pose === "sofa_closeup";
+  }
+
+  function cancelCloseupRoutine() {
+    if (closeupWaitTimer) {
+      clearTimeout(closeupWaitTimer);
+      closeupWaitTimer = null;
+    }
+    bahayKuboRunId += 1;
+    if (bahayKuboActive) {
+      bahayKuboActive = false;
+      if (curAudio) { curAudio.pause(); curAudio = null; }
+      talking = false;
+      hideSubtitles();
+      nextClip();
+    }
+  }
+
+  function playTtsLine(text, runId) {
+    return new Promise(function (resolve) {
+      if (runId !== bahayKuboRunId || !isCloseupPose() || mode !== "relax") {
+        resolve(false);
+        return;
+      }
+      if (!voiceOn) {
+        showSubtitles(text);
+        setTimeout(function () {
+          resolve(runId === bahayKuboRunId && isCloseupPose());
+        }, Math.min(9000, Math.max(3000, text.length * 65)));
+        return;
+      }
+      fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text, voice_name: "fil-PH-BlessicaNeural" })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (runId !== bahayKuboRunId || !isCloseupPose() || !d.audio_b64) {
+            resolve(false);
+            return;
+          }
+          if (curAudio) { curAudio.pause(); curAudio = null; }
+          showSubtitles(text);
+          curAudio = new Audio("data:audio/mpeg;base64," + d.audio_b64);
+          curAudio.onended = function () {
+            curAudio = null;
+            resolve(runId === bahayKuboRunId);
+          };
+          curAudio.onerror = function () {
+            curAudio = null;
+            resolve(false);
+          };
+          curAudio.play().catch(function () {
+            curAudio = null;
+            resolve(false);
+          });
+        })
+        .catch(function () { resolve(false); });
+    });
+  }
+
+  async function runBahayKuboRoutine() {
+    if (bahayKuboActive || talking || !isCloseupPose() || mode !== "relax") return;
+    bahayKuboActive = true;
+    bahayKuboRunId += 1;
+    var myRunId = bahayKuboRunId;
+    talking = true;
+    if (!playingBridge) nextClip();
+
+    var ok1 = await playTtsLine(
+      "May sasabihin ka ba? Habang iniisip o tina-type mo, aawitan muna kita ng Bahay Kubo...",
+      myRunId
+    );
+    if (!ok1 || myRunId !== bahayKuboRunId) return;
+
+    var ok2 = await playTtsLine(
+      "Bahay kubo, kahit munti, ang halaman doon ay sari-sari. Singkamas at talong, sigarilyas at mani, sitaw, bataw, patani. Kundol, patola, upo't kalabasa, at saka mayroon pang labanos, mustasa, sibuyas, kamatis, bawang at luya, sa paligid-ligid ay puro linga.",
+      myRunId
+    );
+    if (!ok2 || myRunId !== bahayKuboRunId) return;
+
+    // Song finished and user still has not replied -> auto-return to time-of-day default
+    bahayKuboActive = false;
+    talking = false;
+    hideSubtitles();
+    manualPoseLock = false;
+    manualLegLock = false;
+    var defInfo = getManilaDefaultPose();
+    if (defInfo.pose !== pose) {
+      setPose(defInfo.pose, false);
+    } else {
+      nextClip();
+    }
+  }
+
+  function scheduleCloseupWaitTimer() {
+    if (closeupWaitTimer) {
+      clearTimeout(closeupWaitTimer);
+      closeupWaitTimer = null;
+    }
+    if (mode !== "relax" || !isCloseupPose() || bahayKuboActive) return;
+    closeupWaitTimer = setTimeout(function () {
+      closeupWaitTimer = null;
+      if (mode === "relax" && isCloseupPose() && !talking && !bahayKuboActive) {
+        runBahayKuboRoutine();
+      }
+    }, CLOSEUP_WAIT_MS);
+  }
+
+  function playAria(b64, text, meta, sources, sourcesDate) {
+    pauseRadioNow();
+    if (curAudio) { curAudio.pause(); curAudio = null; }
+    if (!b64 || !voiceOn) {
+      talking = true;
+      nextClip();
+      addMsg(text, "bot", meta, sources, sourcesDate);
+      showSubtitles(text);
+      setTimeout(function () {
+        hideSubtitles();
+        talking = false;
+        nextClip();
+        scheduleCloseupWaitTimer();
+        scheduleIdleRadio();
+      }, 4500);
+      return;
+    }
+
+    var speechText = sanitizeForSpeech(text);
+    var speechWords = speechText.split(/(\s+)/);
+    var mdWords = text.split(/(\s+)/);
+    var bubbleSpan = addMsg("", "bot", meta, sources, sourcesDate);
+    bubbleSpan.dataset.rawText = text || "";
+    showSubtitles("...");
+
+    curAudio = new Audio("data:audio/mpeg;base64," + b64);
+    var syncText = function () {
+      if (!curAudio || !curAudio.duration || !isFinite(curAudio.duration)) return;
+      var ratio = Math.min(1, curAudio.currentTime / curAudio.duration);
+      var mdCount = Math.max(1, Math.ceil(ratio * mdWords.length));
+      var partialMd = mdWords.slice(0, mdCount).join("").trimEnd();
+      if (partialMd) {
+        bubbleSpan.innerHTML = renderMarkdown(partialMd);
+        log.scrollTop = log.scrollHeight;
+      }
+      var spCount = Math.max(1, Math.ceil(ratio * speechWords.length));
+      var partialSp = speechWords.slice(0, spCount).join("").trimEnd();
+      if (partialSp) {
+        showSubtitles(partialSp);
+      }
+    };
+    curAudio.ontimeupdate = syncText;
+    curAudio.onplay = function () {
+      if (!talking) {
+        talking = true;
+        if (!playingBridge) nextClip();
+      }
+      syncText();
+    };
+    curAudio.onended = curAudio.onerror = function () {
+      bubbleSpan.innerHTML = renderMarkdown(text);
+      log.scrollTop = log.scrollHeight;
+      curAudio = null;
+      talking = false;
+      setTimeout(hideSubtitles, 1200);
+      nextClip();
+      scheduleCloseupWaitTimer();
+      scheduleIdleRadio();
+    };
+    curAudio.play().catch(function () {
+      bubbleSpan.innerHTML = renderMarkdown(text);
+      showSubtitles(text);
+      talking = false;
+      setTimeout(hideSubtitles, 3500);
+      nextClip();
+      scheduleCloseupWaitTimer();
+      scheduleIdleRadio();
+    });
+  }
+
+  function detectLocalPoseCommand(text) {
+    var t = text.toLowerCase();
+    if (/\b(lapit ka sa akin|lapit ka|lumapit|close\s*up|come\s+closer|step\s+closer)\b/.test(t)) return "closeup";
+    if (/\b(maupo ka sa sofa|nasa sofa ka|sa sofa ka|sofa|couch)\b/.test(t)) return "sofa";
+    if (/\b(maupo ka sa office chair|sa office chair ka|office\s*chair|upuan|sit\s+at\s+(?:the\s+)?desk)\b/.test(t)) return "office";
+    if (/\b(tayo ka|nakatayo ka|tumayo|tayo|stand\s+up|stand)\b/.test(t)) return "standing";
+    return null;
+  }
+
+  function detectLocalLegCommand(text) {
+    var t = text.toLowerCase();
+    if (/\b(uncross(ed)?|ibaba ang binti|pantay ang upo|alisin ang cross|normal na upo)\b/.test(t)) return "uncrossed";
+    if (/\b(cross(ed|ing)?\s*legs?|mag\s*cross(ed)?|i-?cross|de[\s-]?kwatro)\b/.test(t)) return "crossed";
+    return null;
+  }
+
+  var attachPreview = document.getElementById("attachPreview");
+  var attachBtn = document.getElementById("attachBtn");
+  var fileInput = document.getElementById("fileInput");
+  var pendingAttachment = null;
+
+  function clearPendingAttachment() {
+    if (pendingAttachment && pendingAttachment.previewUrl) {
+      try { URL.revokeObjectURL(pendingAttachment.previewUrl); } catch (e) {}
+    }
+    pendingAttachment = null;
+    attachPreview.innerHTML = "";
+    attachPreview.classList.remove("show");
+    fileInput.value = "";
+  }
+
+  function renderAttachPreview() {
+    attachPreview.innerHTML = "";
+    if (!pendingAttachment) {
+      attachPreview.classList.remove("show");
+      return;
+    }
+    var chip = document.createElement("div");
+    chip.className = "attach-chip";
+    if (pendingAttachment.kind === "image" && pendingAttachment.previewUrl) {
+      var img = document.createElement("img");
+      img.src = pendingAttachment.previewUrl;
+      chip.appendChild(img);
+    }
+    var label = document.createElement("span");
+    label.textContent = (pendingAttachment.kind === "image" ? "🖼️ " : "📎 ") + pendingAttachment.filename;
+    chip.appendChild(label);
+    var xBtn = document.createElement("button");
+    xBtn.type = "button";
+    xBtn.className = "attach-x";
+    xBtn.textContent = "×";
+    xBtn.onclick = clearPendingAttachment;
+    chip.appendChild(xBtn);
+    attachPreview.appendChild(chip);
+    attachPreview.classList.add("show");
+  }
+
+  async function uploadPendingFile(file) {
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      addMsg("File exceeds 20MB limit.", "bot");
+      return;
+    }
+    var prevPh = input.placeholder;
+    input.placeholder = "Processing attachment...";
+    try {
+      var fd = new FormData();
+      fd.append("file", file, file.name || "screenshot.png");
+      var r = await fetch("/api/upload", { method: "POST", body: fd });
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.detail || "Upload failed");
+      clearPendingAttachment();
+      pendingAttachment = {
+        kind: d.kind,
+        filename: d.filename || file.name || "attachment",
+        extracted_text: d.extracted_text || "",
+        image_b64: d.image_b64 || "",
+        image_mime: d.mime || file.type || "image/png",
+        previewUrl: d.kind === "image" ? URL.createObjectURL(file) : ""
+      };
+      renderAttachPreview();
+    } catch (err) {
+      addMsg("Attachment error: " + err.message, "bot");
+    } finally {
+      input.placeholder = prevPh;
+    }
+  }
+
+  attachBtn.addEventListener("click", function () { fileInput.click(); });
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files && fileInput.files[0]) uploadPendingFile(fileInput.files[0]);
+  });
+  input.addEventListener("paste", function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf("image/") === 0) {
+        var blob = items[i].getAsFile();
+        if (blob) {
+          e.preventDefault();
+          uploadPendingFile(new File([blob], "clipboard-screenshot.png", { type: blob.type || "image/png" }));
+          break;
+        }
+      }
+    }
+  });
+
+  var shareScreenBtn = document.getElementById("shareScreenBtn");
+  var checkScreenBtn = document.getElementById("checkScreenBtn");
+  var screenVid = document.getElementById("screenVid");
+  var screenCanvas = document.getElementById("screenCanvas");
+  var screenStream = null;
+
+  function stopScreenShare() {
+    if (screenStream) {
+      screenStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+      screenStream = null;
+    }
+    if (screenVid) screenVid.srcObject = null;
+    if (shareScreenBtn) {
+      shareScreenBtn.textContent = "🖥️ Share Screen";
+      shareScreenBtn.classList.remove("share-active");
+    }
+    if (checkScreenBtn) checkScreenBtn.classList.add("hidden");
+  }
+
+  function captureScreenFrame() {
+    if (!screenStream || !screenVid || !screenVid.videoWidth || !screenVid.videoHeight) return null;
+    var maxW = 1280;
+    var w = screenVid.videoWidth;
+    var h = screenVid.videoHeight;
+    if (w > maxW) {
+      h = Math.round(h * (maxW / w));
+      w = maxW;
+    }
+    screenCanvas.width = w;
+    screenCanvas.height = h;
+    var ctx = screenCanvas.getContext("2d");
+    ctx.drawImage(screenVid, 0, 0, w, h);
+    var dataUrl = screenCanvas.toDataURL("image/jpeg", 0.82);
+    var idx = dataUrl.indexOf(",");
+    return {
+      image_b64: idx !== -1 ? dataUrl.slice(idx + 1) : dataUrl,
+      image_mime: "image/jpeg"
+    };
+  }
+
+  if (shareScreenBtn && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+    shareScreenBtn.addEventListener("click", async function () {
+      if (screenStream) {
+        stopScreenShare();
+        return;
+      }
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        screenVid.srcObject = screenStream;
+        await screenVid.play().catch(function () {});
+        shareScreenBtn.textContent = "⏹ Stop Share";
+        shareScreenBtn.classList.add("share-active");
+        if (checkScreenBtn) checkScreenBtn.classList.remove("hidden");
+        var vTrack = screenStream.getVideoTracks()[0];
+        if (vTrack) vTrack.addEventListener("ended", stopScreenShare);
+      } catch (e) {
+        stopScreenShare();
+      }
+    });
+  } else if (shareScreenBtn) {
+    shareScreenBtn.style.display = "none";
+  }
+
+  if (checkScreenBtn) {
+    checkScreenBtn.addEventListener("click", function () {
+      var q = (input.value || "").trim() || "Pakitingnan at i-analyze ang screen ko ngayon.";
+      input.value = "";
+      send(q, true);
+    });
+  }
+
+  async function send(text, forceScreenCapture) {
+    var msgText = (text || "").trim();
+    if (!msgText && !pendingAttachment && !forceScreenCapture) return;
+    if (!msgText && pendingAttachment) {
+      msgText = pendingAttachment.kind === "image"
+        ? "Pakitingnan at i-analyze ang screenshot na ito."
+        : "Pakibasa at i-analyze ang attached file na ito.";
+    }
+    var att = pendingAttachment;
+    clearPendingAttachment();
+    var screenShot = null;
+    var asksAboutScreen = /\b(screen|nasa screen|tingnan.*screen|check.*screen|look at my screen|what.*on my screen|nakikita mo ba|basahin.*screen|error sa screen|dito sa screen)\b/i.test(msgText);
+    if (screenStream && (!att || !att.image_b64) && (forceScreenCapture || asksAboutScreen)) {
+      screenShot = captureScreenFrame();
+    }
+    unlockAudio();
+    cancelCloseupRoutine();
+    isThinking = true;
+    pauseRadioNow();
+    lastInteractionTs = Date.now();
+    addMsg(att ? (msgText + "\n[📎 " + att.filename + "]") : (screenShot ? (msgText + "\n[🖥️ Screen frame captured]") : msgText), "me");
+    history.push({ role: "user", content: msgText });
+
+    var localPose = detectLocalPoseCommand(msgText);
+    if (localPose) setPose(localPose, true);
+    var localLeg = detectLocalLegCommand(msgText);
+    if (localLeg && mode === "relax") setLegState(localLeg, true);
+
+    try {
+      var res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: msgText,
+          mode: mode,
+          pose: pose,
+          provider: providerSel.value,
+          voice: voiceOn,
+          voice_name: voiceSel.value,
+          device: window.innerWidth <= 768 ? "mobile" : "pc",
+          user_id: profileSel.value,
+          conversation_id: window.__marisActiveConvId || "",
+          source: "web",
+          web_search: window.__marisWebSearch || "auto",
+          uncensored_persona: profileSel.value === "chief" ? personaInput.value : "",
+          attachment_name: att ? att.filename : "",
+          attachment_text: att && att.extracted_text ? att.extracted_text : "",
+          image_b64: (att && att.image_b64) ? att.image_b64 : (screenShot ? screenShot.image_b64 : ""),
+          image_mime: (att && att.image_mime) ? att.image_mime : (screenShot ? screenShot.image_mime : "image/png"),
+          temperature: brainSettings.temperature,
+          top_p: brainSettings.top_p,
+          top_k: brainSettings.top_k,
+          history: history.slice(-20)
+        })
+      });
+      var data = await res.json();
+      if (data.conversation_id) {
+        window.__marisActiveConvId = data.conversation_id;
+        if (typeof window.__marisRefreshConvs === "function") window.__marisRefreshConvs();
+      }
+      isThinking = false;
+      if (data.radio_action === "off") {
+        setRadioEnabled(false);
+      } else if (data.radio_action === "on") {
+        setRadioEnabled(true);
+      } else if (data.radio_action === "play" && data.radio_station) {
+        addOrSelectRadioStation(data.radio_station);
+        setRadioEnabled(true);
+      }
+      if (data.mood) mood = String(data.mood).toLowerCase();
+      if (data.mode && data.mode !== mode) setMode(data.mode);
+      if (data.pose) {
+        setPose(data.pose, true);
+      } else if (mode === "relax" && (mood === "flirty" || mood === "intimate") && pose !== "standing_closeup" && pose !== "sofa_closeup") {
+        setPose("closeup", true);
+      }
+      if (mode === "relax" && data.leg_state) {
+        setLegState(data.leg_state, true);
+      }
+      brainTag.textContent = "Brain: " + (data.provider || "auto");
+      var meta = "via " + (data.provider || "auto") + (data.action && data.action !== "NONE" ? " · " + data.action : "");
+      history.push({ role: "assistant", content: data.reply });
+      playAria(data.audio_b64, data.reply, meta, data.sources || [], data.sources_date || "");
+      if (data.image_url) {
+        var imgDiv = document.createElement("div");
+        imgDiv.className = "msg bot";
+        var aEl = document.createElement("a");
+        aEl.href = data.image_url;
+        aEl.target = "_blank";
+        var imgEl = document.createElement("img");
+        imgEl.src = data.image_url;
+        imgEl.style.maxWidth = "100%";
+        imgEl.style.borderRadius = "10px";
+        imgEl.style.display = "block";
+        aEl.appendChild(imgEl);
+        imgDiv.appendChild(aEl);
+        log.appendChild(imgDiv);
+        log.scrollTop = log.scrollHeight;
+      }
+      if (data.generated_file && data.generated_file.url) {
+        var gf = data.generated_file;
+        var icons = { docx: "📄", xlsx: "📊", pptx: "📽️", pdf: "📕" };
+        var card = document.createElement("div");
+        card.className = "msg bot";
+        var box = document.createElement("div");
+        box.className = "file-card";
+        var info = document.createElement("div");
+        info.className = "file-card-info";
+        var ico = document.createElement("span");
+        ico.className = "file-card-icon";
+        ico.textContent = icons[gf.format] || "📎";
+        var txtWrap = document.createElement("div");
+        var fnameEl = document.createElement("div");
+        fnameEl.className = "file-card-name";
+        fnameEl.textContent = gf.filename;
+        var fsizeEl = document.createElement("div");
+        fsizeEl.className = "file-card-size";
+        fsizeEl.textContent = (gf.format || "").toUpperCase() + " · " + (gf.size_label || "");
+        txtWrap.appendChild(fnameEl);
+        txtWrap.appendChild(fsizeEl);
+        info.appendChild(ico);
+        info.appendChild(txtWrap);
+        var dl = document.createElement("a");
+        dl.className = "file-dl-btn";
+        dl.href = gf.url;
+        dl.download = gf.filename;
+        dl.textContent = "Download";
+        box.appendChild(info);
+        box.appendChild(dl);
+        card.appendChild(box);
+        log.appendChild(card);
+        log.scrollTop = log.scrollHeight;
+      }
+    } catch (e) {
+      isThinking = false;
+      talking = false;
+      addMsg("Connection error: " + e.message, "bot");
+      scheduleIdleRadio();
+    }
+  }
+
+  input.addEventListener("input", function () {
+    lastInteractionTs = Date.now();
+    pauseRadioNow();
+    scheduleIdleRadio();
+    if (!bahayKuboActive && isCloseupPose() && !talking) {
+      scheduleCloseupWaitTimer();
+    }
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = input.value;
+    input.value = "";
+    send(v);
+  });
+
+  document.querySelectorAll(".qbtn").forEach(function (b) {
+    b.addEventListener("click", function () {
+      cancelCloseupRoutine();
+      lastInteractionTs = Date.now();
+      var p = b.getAttribute("data-pose");
+      var q = b.getAttribute("data-q");
+      if (p) {
+        setPose(p, true);
+        if (isCloseupPose() && !talking) scheduleCloseupWaitTimer();
+      } else if (q) {
+        send(q);
+      }
+    });
+  });
+
+  // Groq Whisper Voice-to-Text Mic (MediaRecorder -> /api/transcribe)
+  var micBtn = document.getElementById("micBtn");
+  var mediaRec = null;
+  var recChunks = [];
+  var recStream = null;
+
+  function pickAudioMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+    var candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    for (var i = 0; i < candidates.length; i++) {
+      if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+    }
+    return "";
+  }
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+    micBtn.addEventListener("click", async function () {
+      unlockAudio();
+      cancelCloseupRoutine();
+      if (mediaRec && mediaRec.state === "recording") {
+        mediaRec.stop();
+        micBtn.classList.remove("on");
+        return;
+      }
+      if (curAudio) { curAudio.pause(); curAudio = null; }
+      isListening = true;
+      pauseRadioNow();
+      try {
+        recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        var mime = pickAudioMime();
+        recChunks = [];
+        mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream);
+        mediaRec.ondataavailable = function (e) {
+          if (e.data && e.data.size > 0) recChunks.push(e.data);
+        };
+        mediaRec.onstop = async function () {
+          isListening = false;
+          micBtn.classList.remove("on");
+          if (recStream) {
+            recStream.getTracks().forEach(function (tr) { tr.stop(); });
+            recStream = null;
+          }
+          var blobType = (mediaRec && mediaRec.mimeType) || mime || "audio/webm";
+          var blob = new Blob(recChunks, { type: blobType });
+          recChunks = [];
+          if (!blob.size) return;
+
+          var prevPlaceholder = input.placeholder;
+          input.placeholder = "Transcribing voice...";
+          try {
+            var ext = blobType.indexOf("mp4") !== -1 ? "m4a" : (blobType.indexOf("ogg") !== -1 ? "ogg" : "webm");
+            var fd = new FormData();
+            fd.append("file", blob, "voice." + ext);
+            var trRes = await fetch("/api/transcribe", { method: "POST", body: fd });
+            var trData = await trRes.json();
+            if (trData && trData.text) {
+              input.value = trData.text;
+              var toSend = input.value;
+              input.value = "";
+              send(toSend);
+            }
+          } catch (err) {
+            addMsg("Mic transcription error: " + err.message, "bot");
+          } finally {
+            input.placeholder = prevPlaceholder;
+          }
+        };
+        micBtn.classList.add("on");
+        mediaRec.start();
+      } catch (err) {
+        micBtn.classList.remove("on");
+        addMsg("Mic permission error: " + err.message, "bot");
+      }
+    });
+  } else {
+    micBtn.style.display = "none";
+  }
+
+  function getManilaDefaultPose() {
+    var h = Number(new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Manila",
+      hour: "numeric",
+      hour12: false
+    }).format(new Date())) % 24;
+    if (h >= 5 && h < 7) return { hour: h, pose: "standing", standby: true };
+    if (h >= 7 && h < 11) return { hour: h, pose: "standing", standby: false };
+    if (h >= 11 && h < 19) return { hour: h, pose: "office", standby: false };
+    return { hour: h, pose: "sofa", standby: false };
+  }
+
+  async function init() {
+    try {
+      var res = await fetch("/api/media-manifest");
+      manifest = await res.json();
+      pose = manifest.default_pose || getManilaDefaultPose().pose;
+      lastBucketHour = manifest.manila_hour;
+      updateHud();
+      nextClip();
+    } catch (e) {
+      clipTag.textContent = "Manifest error: " + e.message;
+    }
+  }
+
+  // Check 24-hour Manila schedule & 30-minute inactivity reset every 60s
+  setInterval(function () {
+    if (!manifest || mode !== "relax") return;
+    var info = getManilaDefaultPose();
+    var inactiveMs = Date.now() - lastInteractionTs;
+    if ((manualPoseLock || manualLegLock) && inactiveMs >= INACTIVITY_RESET_MS) {
+      manualPoseLock = false;
+      manualLegLock = false;
+      if (info.pose !== pose) {
+        setPose(info.pose, false);
+      }
+      lastBucketHour = info.hour;
+      return;
+    }
+    if (info.hour !== lastBucketHour) {
+      lastBucketHour = info.hour;
+      if (!manualPoseLock && info.pose !== pose) {
+        setPose(info.pose, false);
+      }
+    }
+  }, 60000);
+
+  // Proactive Notification Auto-Announce (English + forced Aria voice)
+  setInterval(async function () {
+    if (!manifest || !pinOverlay.classList.contains("hidden")) return;
+    if (profileSel.value !== "chief" || talking || bahayKuboActive) return;
+    try {
+      var r = await fetch("/api/notifications/unannounced?tts=" + (voiceOn ? "true" : "false"));
+      if (!r.ok) return;
+      var d = await r.json();
+      if (d && d.announcement) {
+        history.push({ role: "assistant", content: d.announcement });
+        playAria(d.audio_b64 || "", d.announcement, "via notifications · Aria");
+      }
+    } catch (e) {}
+  }, 12000);
+
+  // Mode-Aware Scheduled Hourly Voice Check-in (Password-Protected for Chief Pyl)
+  var lastHourlyKey = "";
+  var hourlyPinCache = (getAuthRole() === "chief" && profileSel.value === "chief") ? (sessionStorage.getItem("maris_hourly_pin") || "") : "";
+  var hourlyUnlocked = Boolean(hourlyPinCache);
+  var hourlyLockBtn = document.getElementById("hourlyLockBtn");
+
+  function updateHourlyLockBtn() {
+    if (!hourlyLockBtn) return;
+    hourlyLockBtn.textContent = hourlyUnlocked ? "🔓 Hourly" : "🔒 Hourly";
+    hourlyLockBtn.style.background = hourlyUnlocked ? "#1b7a52" : "";
+    hourlyLockBtn.style.borderColor = hourlyUnlocked ? "#53d69c" : "";
+  }
+  updateHourlyLockBtn();
+
+  if (hourlyLockBtn) {
+    hourlyLockBtn.addEventListener("click", async function () {
+      if (hourlyUnlocked) {
+        hourlyUnlocked = false;
+        hourlyPinCache = "";
+        updateHourlyLockBtn();
+        return;
+      }
+      var code = window.prompt("Ilagay ang passcode para i-unlock ang Hourly Idle Playback:");
+      if (!code) return;
+      try {
+        var r = await fetch("/api/auth/hourly-unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: code.trim() })
+        });
+        if (r.ok) {
+          hourlyUnlocked = true;
+          hourlyPinCache = code.trim();
+          updateHourlyLockBtn();
+        } else {
+          window.alert("Maling passcode.");
+        }
+      } catch (e) {}
+    });
+  }
+
+  async function triggerHourlyCheckin(hhmm, overrideMode) {
+    if (!hourlyUnlocked || !hourlyPinCache || profileSel.value !== "chief") return;
+    var m = (overrideMode || (mode === "work" ? "WORK" : "RELAX")).toUpperCase();
+    try {
+      var url = "/api/hourly-line?time=" + encodeURIComponent(hhmm) +
+        "&mode=" + encodeURIComponent(m) +
+        "&tts=" + (voiceOn ? "true" : "false") +
+        "&voice_name=" + encodeURIComponent(voiceSel.value);
+      var r = await fetch(url, { headers: { "x-hourly-pin": hourlyPinCache } });
+      if (!r.ok) return;
+      var d = await r.json();
+      if (d && d.message) {
+        unlockAudio();
+        history.push({ role: "assistant", content: d.message });
+        playAria(d.audio_b64 || "", d.message, "via hourly check-in (" + d.mode + " " + d.time + ")");
+      }
+    } catch (e) {}
+  }
+
+  window.testHourlyLine = function (hhmm, testMode) {
+    return triggerHourlyCheckin(hhmm || "23:00", testMode || (mode === "work" ? "WORK" : "RELAX"));
+  };
+
+  setInterval(function () {
+    if (!manifest || !pinOverlay.classList.contains("hidden")) return;
+    if (!hourlyUnlocked || profileSel.value !== "chief" || talking || bahayKuboActive) return;
+    var now = new Date();
+    var parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(now);
+    var map = {};
+    parts.forEach(function (p) { map[p.type] = p.value; });
+    var hh = map.hour === "24" ? "00" : map.hour;
+    var mm = map.minute;
+    if (mm !== "00") return;
+    var hhmm = hh + ":" + mm;
+    var key = map.year + "-" + map.month + "-" + map.day + " " + hhmm;
+    if (key === lastHourlyKey) return;
+    lastHourlyKey = key;
+    triggerHourlyCheckin(hhmm, mode === "work" ? "WORK" : "RELAX");
+  }, 15000);
+
+  var webSearchBtn = document.getElementById("webSearchBtn");
+  window.__marisWebSearch = "auto";
+  try {
+    if (localStorage.getItem("maris_web_search") === "off") window.__marisWebSearch = "off";
+  } catch (e) {}
+  function syncWebSearchBtn() {
+    if (!webSearchBtn) return;
+    webSearchBtn.textContent = window.__marisWebSearch === "off" ? "🌐 Web search: Off" : "🌐 Web search: Auto";
+  }
+  syncWebSearchBtn();
+  if (webSearchBtn) {
+    webSearchBtn.addEventListener("click", function () {
+      window.__marisWebSearch = window.__marisWebSearch === "off" ? "auto" : "off";
+      syncWebSearchBtn();
+      try { localStorage.setItem("maris_web_search", window.__marisWebSearch); } catch (e) {}
+    });
+  }
+
+  // --- Saved Chats & Long-Term Memory Sidebar ---
+  var histDrawer = document.getElementById("histDrawer");
+  var histToggleBtn = document.getElementById("histToggleBtn");
+  var memToggleBtn = document.getElementById("memToggleBtn");
+  var closeHistBtn = document.getElementById("closeHistBtn");
+  var tabChatsBtn = document.getElementById("tabChatsBtn");
+  var tabMemBtn = document.getElementById("tabMemBtn");
+  var chatsPane = document.getElementById("chatsPane");
+  var memPane = document.getElementById("memPane");
+  var chatSearchInput = document.getElementById("chatSearchInput");
+  var convList = document.getElementById("convList");
+  var newChatBtn = document.getElementById("newChatBtn");
+  var memCatSel = document.getElementById("memCatSel");
+  var memInput = document.getElementById("memInput");
+  var addMemBtn = document.getElementById("addMemBtn");
+  var memList = document.getElementById("memList");
+
+  window.__marisActiveConvId = "";
+
+  function showHistTab(which) {
+    var isMem = which === "mem";
+    tabChatsBtn.classList.toggle("active", !isMem);
+    tabMemBtn.classList.toggle("active", isMem);
+    chatsPane.classList.toggle("hidden", isMem);
+    memPane.classList.toggle("hidden", !isMem);
+  }
+  histToggleBtn.addEventListener("click", function () {
+    histDrawer.classList.toggle("open");
+    showHistTab("chats");
+    refreshConvs();
+  });
+  memToggleBtn.addEventListener("click", function () {
+    if (!histDrawer.classList.contains("open") || memPane.classList.contains("hidden")) {
+      histDrawer.classList.add("open");
+      showHistTab("mem");
+      refreshMemory();
+    } else {
+      histDrawer.classList.remove("open");
+    }
+  });
+  closeHistBtn.addEventListener("click", function () { histDrawer.classList.remove("open"); });
+  tabChatsBtn.addEventListener("click", function () { showHistTab("chats"); refreshConvs(); });
+  tabMemBtn.addEventListener("click", function () { showHistTab("mem"); refreshMemory(); });
+
+  async function refreshConvs() {
+    var q = (chatSearchInput && chatSearchInput.value) ? chatSearchInput.value.trim() : "";
+    try {
+      var r = await fetch("/api/conversations?profile=" + encodeURIComponent(profileSel.value) + "&q=" + encodeURIComponent(q));
+      if (!r.ok) return;
+      var d = await r.json();
+      convList.innerHTML = "";
+      (d.conversations || []).forEach(function (c) {
+        var row = document.createElement("div");
+        row.className = "hist-item" + (c.id === window.__marisActiveConvId ? " active" : "");
+        var main = document.createElement("div");
+        main.className = "hist-item-main";
+        var t = document.createElement("div");
+        t.className = "hist-item-title";
+        t.textContent = (c.source === "extension" ? "🧩 " : "") + c.title;
+        var m = document.createElement("div");
+        m.className = "hist-item-meta";
+        m.textContent = (c.updated_at || "").slice(0, 16).replace("T", " ") + " · " + (c.message_count || 0) + " msgs";
+        main.appendChild(t);
+        main.appendChild(m);
+        main.addEventListener("click", function () { openConv(c.id); });
+
+        var acts = document.createElement("div");
+        acts.className = "hist-item-acts";
+        var renBtn = document.createElement("button");
+        renBtn.type = "button";
+        renBtn.className = "hbtn";
+        renBtn.textContent = "✏️";
+        renBtn.title = "Rename";
+        renBtn.addEventListener("click", async function (ev) {
+          ev.stopPropagation();
+          var nt = prompt("Rename chat:", c.title);
+          if (!nt || !nt.trim()) return;
+          await fetch("/api/conversations/" + encodeURIComponent(c.id), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ profile: profileSel.value, title: nt.trim() })
+          });
+          refreshConvs();
+        });
+        var delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "hbtn";
+        delBtn.textContent = "🗑️";
+        delBtn.title = "Delete";
+        delBtn.addEventListener("click", async function (ev) {
+          ev.stopPropagation();
+          if (!confirm("Delete chat \"" + c.title + "\"?")) return;
+          await fetch("/api/conversations/" + encodeURIComponent(c.id) + "?profile=" + encodeURIComponent(profileSel.value), { method: "DELETE" });
+          if (window.__marisActiveConvId === c.id) startNewChat();
+          refreshConvs();
+        });
+        acts.appendChild(renBtn);
+        acts.appendChild(delBtn);
+        row.appendChild(main);
+        row.appendChild(acts);
+        convList.appendChild(row);
+      });
+      if (!(d.conversations || []).length) {
+        var empty = document.createElement("div");
+        empty.className = "hist-item-meta";
+        empty.textContent = "No saved chats for this profile yet.";
+        convList.appendChild(empty);
+      }
+    } catch (e) {}
+  }
+  window.__marisRefreshConvs = refreshConvs;
+
+  async function openConv(convId) {
+    try {
+      var r = await fetch("/api/conversations/" + encodeURIComponent(convId) + "/messages?profile=" + encodeURIComponent(profileSel.value));
+      if (!r.ok) return;
+      var d = await r.json();
+      window.__marisActiveConvId = convId;
+      log.innerHTML = "";
+      history = [];
+      var msgs = d.messages || [];
+      msgs.forEach(function (m) {
+        var who = m.role === "user" ? "me" : "bot";
+        var meta = m.role === "assistant" ? ("via " + (m.model_used || "saved")) : "";
+        addMsg(m.text, who, meta);
+      });
+      history = msgs.slice(-20).map(function (m) { return { role: m.role, content: m.text }; });
+      refreshConvs();
+    } catch (e) {}
+  }
+
+  function startNewChat() {
+    window.__marisActiveConvId = "";
+    history = [];
+    log.innerHTML = "";
+    addMsg(getGreetingText(getAuthRole()), "bot");
+    refreshConvs();
+  }
+  newChatBtn.addEventListener("click", startNewChat);
+  if (clearChatBtn) clearChatBtn.addEventListener("click", startNewChat);
+  chatSearchInput.addEventListener("input", refreshConvs);
+
+  async function refreshMemory() {
+    try {
+      var r = await fetch("/api/memory?profile=" + encodeURIComponent(profileSel.value));
+      if (!r.ok) return;
+      var d = await r.json();
+      memList.innerHTML = "";
+      (d.notes || []).forEach(function (n) {
+        var row = document.createElement("div");
+        row.className = "hist-item";
+        var main = document.createElement("div");
+        main.className = "hist-item-main";
+        var t = document.createElement("div");
+        t.className = "hist-item-title";
+        t.textContent = "[" + n.category + "] " + n.content;
+        main.appendChild(t);
+        var acts = document.createElement("div");
+        acts.className = "hist-item-acts";
+        var editB = document.createElement("button");
+        editB.type = "button";
+        editB.className = "hbtn";
+        editB.textContent = "✏️";
+        editB.addEventListener("click", async function () {
+          var nv = prompt("Edit memory note:", n.content);
+          if (!nv || !nv.trim()) return;
+          var ur = await fetch("/api/memory/" + n.id, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ profile: profileSel.value, content: nv.trim(), category: n.category })
+          });
+          if (!ur.ok) {
+            var err = await ur.json().catch(function () { return {}; });
+            alert(err.detail || "Could not update memory.");
+          }
+          refreshMemory();
+        });
+        var delB = document.createElement("button");
+        delB.type = "button";
+        delB.className = "hbtn";
+        delB.textContent = "🗑️";
+        delB.addEventListener("click", async function () {
+          await fetch("/api/memory/" + n.id + "?profile=" + encodeURIComponent(profileSel.value), { method: "DELETE" });
+          refreshMemory();
+        });
+        acts.appendChild(editB);
+        acts.appendChild(delB);
+        row.appendChild(main);
+        row.appendChild(acts);
+        memList.appendChild(row);
+      });
+      if (!(d.notes || []).length) {
+        var empty = document.createElement("div");
+        empty.className = "hist-item-meta";
+        empty.textContent = "No saved memory notes for this profile yet.";
+        memList.appendChild(empty);
+      }
+    } catch (e) {}
+  }
+
+  addMemBtn.addEventListener("click", async function () {
+    var txt = (memInput.value || "").trim();
+    if (!txt) return;
+    var r = await fetch("/api/memory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: profileSel.value, content: txt, category: memCatSel.value })
+    });
+    if (!r.ok) {
+      var err = await r.json().catch(function () { return {}; });
+      alert(err.detail || "Could not save memory.");
+      return;
+    }
+    memInput.value = "";
+    refreshMemory();
+  });
+
+  window.__marisRememberText = async function (txt, btn) {
+    var clean = (txt || "").replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!clean) return;
+    var r = await fetch("/api/memory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: profileSel.value, content: clean, category: "general" })
+    });
+    if (!r.ok) {
+      var err = await r.json().catch(function () { return {}; });
+      alert(err.detail || "Blocked: sensitive info cannot be saved to Memory.");
+      return;
+    }
+    if (btn) {
+      btn.textContent = "✅ Saved";
+      setTimeout(function () { btn.textContent = "📌 Remember"; }, 1500);
+    }
+    refreshMemory();
+  };
+
+  profileSel.addEventListener("change", function () {
+    startNewChat();
+    refreshMemory();
+  });
+
+  (async function bootstrapHistory() {
+    try {
+      await refreshConvs();
+      await refreshMemory();
+      var r = await fetch("/api/conversations?profile=" + encodeURIComponent(profileSel.value));
+      if (r.ok) {
+        var d = await r.json();
+        if (d.conversations && d.conversations.length) {
+          await openConv(d.conversations[0].id);
+        }
+      }
+    } catch (e) {}
+  })();
+
+  init();
+})();
+</script>
+</body>
+</html>

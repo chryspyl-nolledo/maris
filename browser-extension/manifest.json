@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "MARIS Extension",
+  "version": "1.2.0",
+  "description": "MARIS AI Assistant side panel for page/job context reading, tailored cover letter drafting, and safe form auto-fill (no auto-submit).",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open MARIS Extension"
+  }
+}
